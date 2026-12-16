@@ -460,7 +460,7 @@ Override any of these in /home/you/.config/canopy/user.conf, which canopy source
 | `--defaults` | Print the table without consulting tmux at all. Every live value reads `?` |
 
 The options are declared once, in
-[`tmux/options.tsv`](https://github.com/morrieinmaas/canopy/blob/main/tmux/options.tsv),
+[`tmux/options.tsv`](https://github.com/termage/canopy/blob/main/tmux/options.tsv),
 and read from there rather than from a list inside the command, so the two
 cannot disagree. A test asserts that every `set -g @…` in the shipped layers
 appears in that table with the same default, which is what keeps it honest as

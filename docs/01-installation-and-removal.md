@@ -5,7 +5,7 @@ Back to the [README](../README.md). Next: [02 Commands](02-commands.md).
 ## Install
 
 ```sh
-git clone https://github.com/morrieinmaas/canopy.git ~/.local/share/canopy
+git clone https://github.com/termage/canopy.git ~/.local/share/canopy
 export PATH="$HOME/.local/share/canopy/bin:$PATH"
 canopy install
 ```

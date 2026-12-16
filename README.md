@@ -16,7 +16,7 @@ shell with no daemon and nothing to compile, and one command undoes it all.
 ## Try it
 
 ```sh
-git clone https://github.com/morrieinmaas/canopy.git ~/.local/share/canopy
+git clone https://github.com/termage/canopy.git ~/.local/share/canopy
 export PATH="$HOME/.local/share/canopy/bin:$PATH"   # add this to your shell rc
 
 canopy install --dry-run            # shows exactly what it would change, changes nothing
@@ -92,7 +92,7 @@ in [adapters/contract.md](docs/adapters/contract.md), and adapters for opencode,
 and codex are planned. Also planned: a status view of what each agent is doing, a
 command palette, themes, and git worktree navigation.
 
-On a remote dev box set up by [athome](https://github.com/morrieinmaas/athome),
+On a remote dev box set up by [athome](https://github.com/termage/athome),
 `canopy remote` marks the status line and the terminal title with the machine and scope
 you are on, and the box picks up your laptop's theme when you attach
 ([docs/04](docs/04-configuration.md#remote-machines)).

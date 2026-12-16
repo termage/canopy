@@ -104,7 +104,7 @@ defaults off
 ## Every option canopy sets
 
 They are declared in one file,
-[`tmux/options.tsv`](https://github.com/morrieinmaas/canopy/blob/main/tmux/options.tsv),
+[`tmux/options.tsv`](https://github.com/termage/canopy/blob/main/tmux/options.tsv),
 and `canopy config` prints each one's live value against the value canopy ships:
 
 ```sh
@@ -202,7 +202,7 @@ startup and a reload does not unload them, so on 0.8.1 use the TOML path
 The plugin is vendored verbatim and its menu builder cannot run vendored (its build imports a git submodule
 vendoring leaves out), so it
 loads its prebuilt default menu. canopy lays its own over it in
-[`tmux/which-key.conf`](https://github.com/morrieinmaas/canopy/blob/main/tmux/which-key.conf):
+[`tmux/which-key.conf`](https://github.com/termage/canopy/blob/main/tmux/which-key.conf):
 the plugin loader sources that file straight after which-key loads, and again on
 every reload. It binds `prefix Space` again as well, because tmux expands a key's
 alias when the key is bound: left alone, Space would still open the prebuilt menu.

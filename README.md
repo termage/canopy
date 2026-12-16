@@ -19,7 +19,7 @@ shell with no daemon and nothing to compile, and one command undoes it all.
 ## Try it
 
 ```sh
-git clone https://github.com/morrieinmaas/canopy.git ~/.local/share/canopy
+git clone https://github.com/termage/canopy.git ~/.local/share/canopy
 export PATH="$HOME/.local/share/canopy/bin:$PATH"   # add this to your shell rc
 
 canopy install --dry-run            # shows exactly what it would change, changes nothing
@@ -96,7 +96,7 @@ and codex are planned. Also planned: themes and git worktree navigation. On
 [grofe](https://termage.github.io/grofe/) the agent status view and the command
 palette are built in.
 
-On a remote dev box set up by [athome](https://github.com/morrieinmaas/athome),
+On a remote dev box set up by [athome](https://github.com/termage/athome),
 `canopy remote` marks the status line and the terminal title with the machine and scope
 you are on, and the box picks up your laptop's theme when you attach
 ([docs/04](docs/04-configuration.md#remote-machines)).

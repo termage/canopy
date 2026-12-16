@@ -268,7 +268,7 @@
   <section class="hero wrap" aria-labelledby="title">
     <div class="hero-top">
       <h1 id="title">canopy, a tmux and grofe setup for people who run coding agents</h1>
-      <p class="lede">Runs on real tmux or on <a href="https://termage.github.io/grofe/">grofe</a>, and on grofe, where grofe's own features take over from canopy's. After a reboot, each pane comes back running the same conversation it had before. Reversible, in plain POSIX shell.</p>
+      <p class="lede">canopy runs on real tmux or on <a href="https://termage.github.io/grofe/">grofe</a>; on grofe, grofe's built-in features take over. After a reboot, each pane comes back running the same conversation it had before. It is reversible and written in plain POSIX shell.</p>
     </div>
     <div class="hero-act">
       <div class="cmd">
@@ -306,7 +306,7 @@ canopy reboot-check</pre>
 
   <section class="field wrap" id="backends" aria-labelledby="backends-h">
     <h2 id="backends-h">Runs on tmux or grofe</h2>
-    <p class="intro"><a href="https://termage.github.io/grofe/">grofe</a> is the multiplexer, an agent-aware one from termage. canopy is the setup on top of it, or on top of real tmux. Where grofe has a feature built in, grofe's wins; on real tmux nothing changes. On grofe, grofe's built-ins take <code>prefix O</code>, <code>u</code> and <code>Space</code> (the agent grid, next agent and the key menu), and canopy's <code>keys.tsv</code> feeds grofe's key menu.</p>
+    <p class="intro"><a href="https://termage.github.io/grofe/">grofe</a> is the multiplexer, an agent-aware one from termage. canopy is the setup on top of it, or on top of real tmux. Where grofe has a feature built in, grofe's wins; on real tmux nothing changes. On grofe, grofe's built-ins take <code>prefix O</code>, <code>u</code>, <code>Space</code> and <code>y</code> (the agent grid, next agent, the key menu and the notification tray), so tmux-yank's copy-line key moves from <code>prefix y</code> to <code>prefix M-y</code>. canopy's <code>keys.tsv</code> feeds grofe's key menu.</p>
     <div class="table-scroll">
       <table class="compare">
         <caption class="sr">canopy on tmux compared with canopy on grofe</caption>
@@ -324,7 +324,7 @@ canopy reboot-check</pre>
         </tbody>
       </table>
     </div>
-    <p class="more">Switching back to tmux needs nothing reinstalled. The details are in <a href="https://github.com/termage/canopy/blob/main/docs/07-persistence.md" target="_blank" rel="noopener noreferrer">Persistence: two backends</a>.</p>
+    <p class="more">Switching back to tmux: if grofe took over the agent hooks, run <code>canopy agent install claude-code</code> on tmux to put canopy's back. The details are in <a href="https://github.com/termage/canopy/blob/main/docs/07-persistence.md" target="_blank" rel="noopener noreferrer">Persistence: two backends</a>.</p>
   </section>
 
   <section class="field wrap" id="features" aria-labelledby="features-h">

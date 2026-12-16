@@ -112,6 +112,24 @@ adopt_set_manifest_key() {
   mv "$tmp" "$manifest"
 }
 
+# --- on grofe ---------------------------------------------------------------
+
+@test "on grofe adopt says grofe persists natively, points to its resume docs and exits 0" {
+  GROFE=1 run canopy-adopt --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"grofe"* ]]
+  [[ "$output" == *"persists"* ]]
+  [[ "$output" == *"https://termage.github.io/grofe/docs/resume.html"* ]]
+  [[ "$output" != *"no tmux server"* ]]
+}
+
+@test "adopt on a grofe server, with no GROFE in the environment, also says there is nothing to adopt" {
+  fake_grofe_server
+  run canopy-adopt --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"persists"* ]]
+}
+
 # --- the pane is adopted ---------------------------------------------------
 
 @test "--yes restarts a clean pane as its own resume command" {

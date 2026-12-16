@@ -18,20 +18,40 @@ rather than describing the intention.
 
 ## Two backends: tmux and grofe
 
-canopy runs on real tmux, and on [grofe](https://github.com/termage/grofe),
-a multiplexer that can run under the name `tmux`. Persistence is the one place
-the two differ, and the plugin layer picks one at load time:
+canopy runs on real tmux, and on [grofe](https://termage.github.io/grofe/),
+a multiplexer that can run under the name `tmux`. Where grofe has a feature
+built in, grofe wins: canopy does not load or build its own. On real tmux
+nothing changes. The plugin layer picks the backend at load time.
 
-| Server | Persistence | What canopy loads |
+| Concern | grofe owns | canopy on grofe |
 |---|---|---|
-| real tmux | tmux-resurrect saves, tmux-continuum autosaves and restores at server start, canopy's save strategy rewrites agent panes | both plugins, every setting in the table below, the generated `@resurrect-processes` |
-| grofe | grofe's own: it snapshots on change, restores at server start, and resumes each pane that has a resume command | neither plugin, none of their settings, no `@resurrect-processes` |
+| Persistence | snapshots on change, restores at server start, resumes each pane with a resume command, `[resume]` rules | tmux-resurrect and tmux-continuum are not loaded, no `@resurrect-processes`; `canopy reboot-check` asks `grofe reboot-check`; `canopy adopt` says there is nothing to adopt |
+| Agent detection and hooks | `grofe agent setup claude` and `grofe agent report`, the agent list, sidebar and grid (`prefix O`) | `canopy agent install` and `report` hand off to grofe; opensessions and tmux-claude-session-manager are not loaded |
+| Pickers | the agent grid, the next-agent key (`prefix u`) | tmux-sessionx is not loaded |
+| Key menu | `prefix Space`, with an Agents section and fuzzy search | tmux-which-key is not loaded; `keys.tsv` still feeds grofe's menu |
+| URL picking | built in | tmux-fzf-url is not loaded |
 
-On grofe, grofe's native persistence replaces resurrect and continuum (owner
-ruling 2026-11-05). Loading them as well would mean two save loops and two
-restores racing at server start. Everything from [The chain](#the-chain) down
-to [`canopy adopt`](#canopy-adopt) describes the tmux backend; on grofe, see
-grofe's own documentation for snapshots and `pane-set-resume`.
+This holds on both ways in: grofe reading canopy's generated `grofe/conf.d`
+fragments, and grofe run as `tmux` reading canopy's `~/.tmux.conf` stub (the
+loader skips these seven plugins by name when `@canopy_persistence` is
+`grofe`). On the stub, `prefix Space` is bound to grofe's key menu by a job
+`tmux/conf.d/30-plugins.conf` starts, since grofe's tmux dialect has no
+`key-menu` command (termage/grofe#124); it lands a moment after the server
+starts.
+
+On the stub path, detecting grofe at startup, and so the plugin skips and the
+`prefix Space` binding, needs a grofe release with termage/grofe#125 fixed
+(`#{grofe_version}` is empty while the startup config loads). With grofe 0.8.1
+the plugins load at startup as on real tmux, and a later `source-file` or reload
+does not undo that: they stay loaded and keep `prefix O` and `prefix u`. On grofe
+0.8.1 use the TOML path (`canopy grofe generate`, the recommended path on grofe),
+which is unaffected.
+
+Everything from [The chain](#the-chain) down to
+[`canopy adopt`](#canopy-adopt) describes the tmux backend; on grofe, see
+[grofe's resume docs](https://termage.github.io/grofe/docs/resume.html) for
+snapshots and `[resume]` rules. Resume rules are grofe's `[resume]`; canopy
+will not build its own.
 
 **How canopy tells them apart.** Not by version: grofe under the `tmux` name
 answers `tmux -V`, `#{version}` and `TERM_PROGRAM_VERSION` with tmux's compat
@@ -60,8 +80,11 @@ resume will resume, 1 one will not, 2 persistence is misconfigured (for example
 `restore-on-start` off with no autostart unit).
 
 The vendored trees stay in `plugins/` on both, and `canopy doctor` still reports
-their digests: one store serves both backends, and switching back to real tmux
-needs nothing reinstalled.
+their digests: one store serves both backends. Switching back to real tmux
+needs no reinstall of the plugins, but Claude Code's hooks are the multiplexer's
+to set up, so re-run `canopy agent install claude-code` in real tmux (see
+[08 Agents](08-agents.md#installing-the-claude-code-adapter)) to put canopy's
+back in place of grofe's.
 
 ## Requirements, and what happens without them
 

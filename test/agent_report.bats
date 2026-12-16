@@ -36,6 +36,11 @@ setup() {
   CLAUDE_CONFIG_DIR="$HOME/.claude"
   export CLAUDE_CONFIG_DIR
 
+  # No grofe, even when the machine running the suite has one on PATH: the
+  # tmux tests are about canopy's own installer, and the suite's tmux shim
+  # stands first on PATH, so `tmux` is never grofe. fake_grofe puts one back.
+  unset CANOPY_GROFE
+
   sock=""
   pane=""
 }
@@ -343,12 +348,14 @@ fake_grofe() {
   cat >"$grofe_bin/grofe" <<'EOF'
 #!/bin/sh
 { printf '%s\n' "$*"; cat; printf '\n--\n'; } >>"$GROFE_LOG"
+exit "${GROFE_EXIT:-0}"
 EOF
   chmod +x "$grofe_bin/grofe"
   PATH="$grofe_bin:$PATH"
   GROFE=1
   GROFE_LOG="$grofe_log"
-  export PATH GROFE GROFE_LOG
+  CANOPY_GROFE="$grofe_bin/grofe"
+  export PATH GROFE GROFE_LOG CANOPY_GROFE
   unset TMUX_PANE
 }
 
@@ -428,6 +435,300 @@ EOF
   grep -qx 'agent setup claude --remove' "$grofe_log"
 }
 
+@test "canopy-agent install outside a grofe pane still hands off when grofe is installed" {
+  fake_grofe
+  unset GROFE
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+}
+
+# canopy's hooks and grofe's, side by side in one settings.json: the state the
+# installers have to leave as one or the other, never both.
+grofe_hook_command='/opt/grofe/bin/grofe agent report done --hook claude'
+
+write_settings_with_both() {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  settings="$CLAUDE_CONFIG_DIR/settings.json"
+  printf '{"model": "opus"}\n' >"$settings"
+  canopy-agent install claude-code
+  jq --arg c "$grofe_hook_command" \
+    '.hooks.Stop += [{"hooks": [{"type": "command", "command": $c}]}]' \
+    "$settings" >"$settings.new"
+  mv "$settings.new" "$settings"
+}
+
+hook_commands() { jq -r '[.hooks[][].hooks[].command] | .[]' "$settings"; }
+
+@test "a hand-off runs grofe first, and when it succeeds drops canopy's hooks, in a transaction restore can undo" {
+  write_settings_with_both
+  both="$(canopy_sha256 "$settings")"
+  fake_grofe
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"restore this with: canopy restore --to "* ]]
+  [ "$(hook_commands)" = "$grofe_hook_command" ]
+  [ "$(jq -r .model "$settings")" = opus ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+
+  run canopy-restore --to "${output##*--to }"
+  [ "$status" -eq 0 ]
+  [ "$(canopy_sha256 "$settings")" = "$both" ]
+}
+
+@test "when grofe declines or fails, canopy changes nothing and exits with grofe's status" {
+  write_settings_with_both
+  both="$(canopy_sha256 "$settings")"
+  transactions="$(ls "$CANOPY_STATE/backups")"
+  fake_grofe
+  GROFE_EXIT=1 run canopy-agent install claude-code --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"grofe agent setup claude exited 1; canopy changed nothing"* ]]
+  [[ "$output" != *"restore this with"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$both" ]
+  [ "$(ls "$CANOPY_STATE/backups")" = "$transactions" ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+  GROFE_EXIT=3 run canopy-agent install claude-code
+  [ "$status" -eq 3 ]
+  [ "$(canopy_sha256 "$settings")" = "$both" ]
+  [ "$(ls "$CANOPY_STATE/backups")" = "$transactions" ]
+}
+
+# hide_jq
+# PATH without jq: each directory holding it is replaced by a directory of
+# links to everything else in it.
+hide_jq() {
+  local d f kept="" n=0 IFS=:
+  for d in $PATH; do
+    if [ -e "$d/jq" ]; then
+      n=$((n + 1))
+      mkdir -p "$BATS_TEST_TMPDIR/nojq/$n"
+      for f in "$d"/*; do
+        [ "${f##*/}" = jq ] || ln -sf "$f" "$BATS_TEST_TMPDIR/nojq/$n/" 2>/dev/null || true
+      done
+      d="$BATS_TEST_TMPDIR/nojq/$n"
+    fi
+    kept="${kept:+$kept:}$d"
+  done
+  PATH="$kept"
+  export PATH
+}
+
+@test "a hand-off needs jq only when settings.json has something to read" {
+  fake_grofe
+  hide_jq
+  ! command -v jq
+  # No file, and an empty one: nothing of canopy's to drop, so no jq.
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+  : >"$CLAUDE_CONFIG_DIR/settings.json"
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  # With content to read, jq is needed, and its absence is said.
+  printf '{"model": "opus"}\n' >"$CLAUDE_CONFIG_DIR/settings.json"
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"needs jq"* ]]
+}
+
+@test "a hand-off checks settings.json and jq before grofe runs, so a refusal changes nothing" {
+  fake_grofe
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  printf '{not json' >"$CLAUDE_CONFIG_DIR/settings.json"
+  before="$(canopy_sha256 "$CLAUDE_CONFIG_DIR/settings.json")"
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"is not valid JSON"* ]]
+  [ ! -e "$grofe_log" ]
+  [ "$(canopy_sha256 "$CLAUDE_CONFIG_DIR/settings.json")" = "$before" ]
+  [ -z "$(ls "$CANOPY_STATE/backups" 2>/dev/null)" ]
+  # Without jq the same: grofe is never asked.
+  printf '{"model": "opus"}\n' >"$CLAUDE_CONFIG_DIR/settings.json"
+  hide_jq
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"needs jq"* ]]
+  [ ! -e "$grofe_log" ]
+}
+
+@test "a hand-off with no hooks of canopy's in settings.json records no transaction" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  printf '{"model": "opus"}\n' >"$CLAUDE_CONFIG_DIR/settings.json"
+  fake_grofe
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"restore this with"* ]]
+  [ -z "$(ls "$CANOPY_STATE/backups" 2>/dev/null)" ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+}
+
+@test "a hand-off with --dry-run or --remove leaves canopy's hooks alone" {
+  write_settings_with_both
+  both="$(canopy_sha256 "$settings")"
+  fake_grofe
+  run canopy-agent install claude-code --dry-run
+  [ "$status" -eq 0 ]
+  run canopy-agent install claude-code --remove
+  [ "$status" -eq 0 ]
+  [ "$(canopy_sha256 "$settings")" = "$both" ]
+  grep -qx 'agent setup claude --dry-run' "$grofe_log"
+  grep -qx 'agent setup claude --remove' "$grofe_log"
+}
+
+@test "in real tmux canopy installs its own hooks even with grofe installed, and drops grofe's" {
+  write_settings_with_both
+  agent_tmux_start
+  fake_grofe
+  unset GROFE
+  run canopy-agent install claude-code
+  [ "$status" -eq 0 ]
+  [ ! -e "$grofe_log" ]
+  [[ "$(hook_commands)" == *"$CANOPY_STORE/adapters/claude-code/report.sh"* ]]
+  [[ "$(hook_commands)" != *"agent report"* ]]
+}
+
+@test "on a grofe server, with no GROFE in the environment, install hands off" {
+  fake_grofe_server
+  fake_grofe
+  unset GROFE
+  TMUX=/nonexistent/socket,0,0
+  export TMUX
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+}
+
+@test "outside any multiplexer, a tmux on PATH that is grofe makes install hand off" {
+  fake_grofe
+  unset GROFE CANOPY_GROFE
+  mkdir -p "$BATS_TEST_TMPDIR/as-tmux"
+  ln -s "$grofe_bin/grofe" "$BATS_TEST_TMPDIR/as-tmux/tmux"
+  PATH="$BATS_TEST_TMPDIR/as-tmux:$PATH"
+  export PATH
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  grep -qx 'agent setup claude --yes' "$grofe_log"
+}
+
+@test "outside any multiplexer, a plain tmux and no CANOPY_GROFE keeps canopy's own install" {
+  mkdir -p "$CLAUDE_CONFIG_DIR" "$BATS_TEST_TMPDIR/plain"
+  printf '#!/bin/sh\nexit 1\n' >"$BATS_TEST_TMPDIR/plain/tmux"
+  chmod +x "$BATS_TEST_TMPDIR/plain/tmux"
+  PATH="$BATS_TEST_TMPDIR/plain:$PATH"
+  export PATH
+  unset CANOPY_GROFE
+  run canopy-agent install claude-code
+  [ "$status" -eq 0 ]
+  [[ "$(cat "$CLAUDE_CONFIG_DIR/settings.json")" == *"report.sh"* ]]
+}
+
+@test "canopy's installer does not take a grofe rule in permissions for grofe's hooks" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  settings="$CLAUDE_CONFIG_DIR/settings.json"
+  printf '{"permissions": {"allow": ["Bash(grofe agent report done --hook claude)"]}}\n' >"$settings"
+  run canopy-agent install claude-code
+  [ "$status" -eq 0 ]
+  [ "$(jq -r '.permissions.allow[0]' "$settings")" = "Bash(grofe agent report done --hook claude)" ]
+  [[ "$(hook_commands)" == *"report.sh"* ]]
+}
+
+@test "a hand-off reads canopy's hooks by structure, not canopy's path anywhere in the file" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  settings="$CLAUDE_CONFIG_DIR/settings.json"
+  printf '{"permissions": {"allow": ["Bash(%s)"]}}\n' "$CANOPY_STORE/adapters/claude-code/report.sh" >"$settings"
+  before="$(canopy_sha256 "$settings")"
+  fake_grofe
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"restore this with"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$before" ]
+}
+
+@test "a hand-off keeps the user's own hooks and leaves no empty event behind" {
+  write_settings_with_both
+  jq '.hooks.PreToolUse += [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/my/own/hook.sh"}]}]' \
+    "$settings" >"$settings.new"
+  mv "$settings.new" "$settings"
+  fake_grofe
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '.hooks | keys' "$settings")" = '["PreToolUse","Stop"]' ]
+  [ "$(hook_commands | sort)" = "$(printf '%s\n' "$grofe_hook_command" /my/own/hook.sh | sort)" ]
+}
+
+@test "a hand-off refuses a settings.json that is not JSON, and reads an empty one as {}" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  settings="$CLAUDE_CONFIG_DIR/settings.json"
+  printf '{"hooks": ' >"$settings"
+  before="$(canopy_sha256 "$settings")"
+  fake_grofe
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"is not valid JSON"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$before" ]
+
+  : >"$settings"
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"restore this with"* ]]
+  [ ! -s "$settings" ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+}
+
+# hide_grofe
+# PATH without any directory holding a grofe, for a test that stands where
+# grofe is detected but cannot be found.
+hide_grofe() {
+  local d kept="" IFS=:
+  for d in $PATH; do
+    [ -e "$d/grofe" ] || kept="${kept:+$kept:}$d"
+  done
+  PATH="$kept"
+  export PATH
+}
+
+@test "grofe detected with no grofe binary to run fails and leaves settings.json alone" {
+  write_settings_with_both
+  before="$(canopy_sha256 "$settings")"
+  hide_grofe
+  GROFE=1
+  export GROFE
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"grofe detected but its binary was not found; set CANOPY_GROFE"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$before" ]
+
+  # On a grofe server whose own executable is not found under the name grofe,
+  # as when grofe is installed as a copy named tmux.
+  unset GROFE
+  fake_grofe_server
+  TMUX=/nonexistent/socket,0,0
+  export TMUX
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"grofe detected but its binary was not found; set CANOPY_GROFE"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$before" ]
+}
+
+@test "a CANOPY_GROFE that is not an executable file fails before anything changes" {
+  write_settings_with_both
+  before="$(canopy_sha256 "$settings")"
+  : >"$BATS_TEST_TMPDIR/grofe-file"
+  mkdir -p "$BATS_TEST_TMPDIR/grofe-dir"
+  for CANOPY_GROFE in "$BATS_TEST_TMPDIR/grofe-file" "$BATS_TEST_TMPDIR/grofe-dir"; do
+    export CANOPY_GROFE
+    GROFE=1 run canopy-agent install claude-code --yes
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"CANOPY_GROFE=$CANOPY_GROFE is not an executable file"* ]]
+    run canopy-agent install claude-code --yes
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"CANOPY_GROFE=$CANOPY_GROFE is not an executable file"* ]]
+    [ "$(canopy_sha256 "$settings")" = "$before" ]
+  done
+}
+
 @test "canopy-agent install under grofe does not touch the claude settings" {
   fake_grofe
   mkdir -p "$CLAUDE_CONFIG_DIR"
@@ -505,6 +806,21 @@ EOF
   body="$(cat "$CLAUDE_CONFIG_DIR/settings.json")"
   [[ "$body" == *"/my/own/hook.sh"* ]]
   [[ "$body" == *"report.sh"* ]]
+}
+
+@test "agent install reads an empty settings.json as {} and refuses one that is not JSON" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  settings="$CLAUDE_CONFIG_DIR/settings.json"
+  : >"$settings"
+  run canopy-agent install claude-code
+  [ "$status" -eq 0 ]
+  [[ "$(hook_commands)" == *"report.sh"* ]]
+
+  printf 'not json\n' >"$settings"
+  run canopy-agent install claude-code
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"is not valid JSON"* ]]
+  [ "$(cat "$settings")" = "not json" ]
 }
 
 @test "agent install run twice leaves one copy of canopy's hooks, not two" {

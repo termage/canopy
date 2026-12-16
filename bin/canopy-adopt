@@ -15,7 +15,23 @@ set -eu
 # shellcheck source=../lib/pane.sh
 # shellcheck disable=SC1091
 . "$CANOPY_STORE/lib/pane.sh"
+# shellcheck source=../lib/tmux.sh
+# shellcheck disable=SC1091
+. "$CANOPY_STORE/lib/tmux.sh"
+# shellcheck source=../lib/grofe.sh
+# shellcheck disable=SC1091
+. "$CANOPY_STORE/lib/grofe.sh"
 canopy_paths
+
+# grofe saves every pane's own resume command and restores it itself, so
+# there is nothing to adopt and no pane here is ever restarted.
+# shellcheck disable=SC2310  # a question, so a non-zero return is the answer
+if canopy_on_grofe; then
+  printf 'canopy adopt\n============\n\n'
+  printf 'This is grofe, which persists and resumes panes natively, so there is nothing to adopt.\n'
+  printf 'Resume rules and what comes back after a restart: https://termage.github.io/grofe/docs/resume.html\n'
+  exit 0
+fi
 
 # This command kills live processes. Everything below is arranged around
 # that one fact.

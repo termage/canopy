@@ -447,7 +447,8 @@ canopy_load_plugins() {
   fi
   mkdir -p "${log%/*}" 2>/dev/null && : >"$log" 2>/dev/null
   # On grofe, grofe's own snapshot and restore replace resurrect and
-  # continuum (owner ruling 2026-11-05): loading them as well would be two
+  # continuum (owner ruling 2026-11-05), and its built-in pickers and key
+  # menu replace five more plugins (ruling 2026-12-16): loading them as well would be two
   # save loops writing one file and two restores racing at server start.
   # Skipped here rather than by giving each config path its own shorter
   # list, so the tmux layer, the grofe fragment and plugins/VERSIONS keep
@@ -468,6 +469,14 @@ canopy_load_plugins() {
     case "$grofe$name" in
       "1tmux-resurrect" | "1tmux-continuum")
         canopy_plugin_note "$name" "dormant, grofe snapshots and restores panes itself"
+        continue
+        ;;
+      "1tmux-sessionx" | "1tmux-fzf-url" | "1tmux-which-key" | "1opensessions" | "1tmux-claude-session-manager")
+        # grofe has these built in (agent picker and grid, URL picking, key
+        # menu on prefix Space); loading them too steals prefix O, u and
+        # Space from grofe. Skipped here so the tmux.conf stub, which lists
+        # all ten, is as safe on grofe as the grofe fragment.
+        canopy_plugin_note "$name" "dormant, grofe has this built in"
         continue
         ;;
       *) ;;

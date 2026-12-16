@@ -38,6 +38,9 @@ state="$1"
 # is the case for the test suite and for anyone running from a checkout.
 : "${CANOPY_STORE:=$(cd "$(dirname "$0")/../.." && pwd)}"
 agent="$CANOPY_STORE/bin/canopy-agent"
+# shellcheck source=../../lib/grofe.sh
+# shellcheck disable=SC1091
+. "$CANOPY_STORE/lib/grofe.sh"
 
 payload="$(cat)"
 
@@ -45,7 +48,7 @@ payload="$(cat)"
 # stdin, binds the report to the pane and applies it in order. canopy's own
 # five states are grofe's except completed, which grofe calls done. A grofe
 # that cannot be found falls through to the tmux path below.
-if [ -n "${GROFE:-}" ] && grofe_bin="$(command -v "${CANOPY_GROFE:-grofe}")"; then
+if grofe_bin="$(canopy_grofe_pane_binary)"; then
   case "$state" in
     completed) state="done" ;;
     *) ;;

@@ -17,20 +17,17 @@ set -eu
 # shellcheck source=../lib/manifest.sh
 # shellcheck disable=SC1091
 . "$CANOPY_STORE/lib/manifest.sh"
+# shellcheck source=../lib/tmux.sh
+# shellcheck disable=SC1091
+. "$CANOPY_STORE/lib/tmux.sh"
+# shellcheck source=../lib/grofe.sh
+# shellcheck disable=SC1091
+. "$CANOPY_STORE/lib/grofe.sh"
 canopy_paths
 
 states='idle working blocked completed exited'
 
 # --- grofe -----------------------------------------------------------------
-
-# canopy_agent_grofe_bin
-# Prints grofe's path when this runs under grofe ($GROFE is set in every grofe
-# pane and shell) and a grofe binary can be found, and returns 1 otherwise, in
-# which case the tmux path is the one to take.
-canopy_agent_grofe_bin() {
-  [ -n "${GROFE:-}" ] || return 1
-  command -v "${CANOPY_GROFE:-grofe}"
-}
 
 # canopy_agent_grofe_kind <adapter-or-source-id>
 # grofe's name for an agent: it calls claude-code "claude". Fails for an id
@@ -119,7 +116,7 @@ canopy_agent_report() {
   # whatever arrived on stdin; without one there is no payload to wait for.
   # Never an error: as everywhere here, a failed report is not the agent's
   # problem.
-  if grofe_bin="$(canopy_agent_grofe_bin)"; then
+  if grofe_bin="$(canopy_grofe_pane_binary)"; then
     [ "$state" != completed ] || state="done"
     set -- agent report "$state"
     [ -z "$session_id" ] || set -- "$@" --session-id "$session_id"
@@ -200,37 +197,70 @@ canopy_agent_install() {
   id="$1"
   shift
 
-  # Under grofe, grofe edits the agent's own configuration itself, with its
-  # own backup and its own --remove, so none of canopy's transaction
-  # machinery applies. The flags are grofe's, passed straight through.
-  if grofe_bin="$(canopy_agent_grofe_bin)"; then
+  # The multiplexer the caller is in decides who sets the hooks up (see
+  # canopy_grofe_hooks_binary). grofe edits the agent's own configuration
+  # itself, with its own backup and its own --remove, so it goes first and
+  # its flags and stdin are passed straight through. Only when it succeeds
+  # (and was asked to change something) are canopy's hooks dropped, in a
+  # transaction `canopy restore` can undo, so no event is reported twice. If
+  # grofe declines or fails, canopy changes nothing. Status 2 is grofe's turn
+  # with no grofe to run, which hooks_binary has already explained.
+  handoff=""
+  hooks_by=0
+  changes=yes
+  grofe_bin="$(canopy_grofe_hooks_binary)" || hooks_by=$?
+  [ "$hooks_by" -le 1 ] || exit 1
+  if [ "$hooks_by" -eq 0 ]; then
     kind="$(canopy_agent_grofe_kind "$id")" ||
       canopy_die "canopy-agent: grofe has no setup for $id; it sets up claude"
     for arg in "$@"; do
       case "$arg" in
-        --yes | --dry-run | --remove) ;;
-        *) canopy_die "canopy-agent: unknown argument: $arg" ;;
+        --dry-run | --remove) changes=no ;;
+        *) ;;
       esac
     done
-    exec "$grofe_bin" agent setup "$kind" "$@"
+    [ "$changes" = no ] || handoff=drop
+  else
+    [ $# -eq 0 ] || canopy_die "canopy-agent: unknown argument: $1"
   fi
 
-  [ $# -eq 0 ] || canopy_die "canopy-agent: unknown argument: $1"
+  # Everything canopy needs once grofe is done is checked before grofe runs,
+  # so a failure here leaves the agent's configuration as it was.
+  if [ "$changes" = yes ]; then
+    if ! dir="$(canopy_adapter_dir "$id")"; then
+      canopy_die "canopy-agent: no adapter named $id is installed"
+    fi
+    # Reading any key validates the whole manifest, so a broken adapter is
+    # caught before anything of the user's is touched.
+    canopy_adapter_get "$id" id >/dev/null
 
-  if ! dir="$(canopy_adapter_dir "$id")"; then
-    canopy_die "canopy-agent: no adapter named $id is installed"
+    [ -f "$dir/install.sh" ] ||
+      canopy_die "canopy-agent: adapter $id ships no install.sh, so canopy does not know where $id keeps its own configuration"
+    # The installer's own checks (its tools, a settings file it can parse),
+    # run without changing anything.
+    (
+      CANOPY_ADAPTER_DIR="$dir" CANOPY_AGENT_HANDOFF="$handoff" CANOPY_AGENT_PREFLIGHT=1
+      export CANOPY_ADAPTER_DIR CANOPY_AGENT_HANDOFF CANOPY_AGENT_PREFLIGHT
+      # shellcheck disable=SC1091
+      . "$dir/install.sh"
+    ) || exit 1
   fi
-  # Reading any key validates the whole manifest, so a broken adapter is
-  # caught before anything of the user's is touched.
-  canopy_adapter_get "$id" id >/dev/null
 
-  [ -f "$dir/install.sh" ] ||
-    canopy_die "canopy-agent: adapter $id ships no install.sh, so canopy does not know where $id keeps its own configuration"
+  if [ "$hooks_by" -eq 0 ]; then
+    grofe_by=0
+    "$grofe_bin" agent setup "$kind" "$@" || grofe_by=$?
+    if [ "$grofe_by" -ne 0 ]; then
+      printf 'canopy-agent: grofe agent setup %s exited %s; canopy changed nothing\n' "$kind" "$grofe_by" >&2
+      exit "$grofe_by"
+    fi
+    [ "$changes" = yes ] || exit 0
+  fi
 
   CANOPY_TX="$(canopy_tx_begin "agent-install-$id")"
   CANOPY_ADAPTER_DIR="$dir"
   CANOPY_ADAPTER_ID="$id"
-  export CANOPY_TX CANOPY_ADAPTER_DIR CANOPY_ADAPTER_ID
+  CANOPY_AGENT_HANDOFF="$handoff"
+  export CANOPY_TX CANOPY_ADAPTER_DIR CANOPY_ADAPTER_ID CANOPY_AGENT_HANDOFF
 
   # Sourced in a subshell: the installer gets canopy_agent_own and
   # canopy_die without being able to change anything here, and a
@@ -238,9 +268,14 @@ canopy_agent_install() {
   # the rollback below still runs.
   # shellcheck disable=SC1091
   if (. "$dir/install.sh"); then
-    canopy_tx_commit "$CANOPY_TX"
-    canopy_agent_tier_line "$id"
-    printf 'restore this with: canopy restore --to %s\n' "${CANOPY_TX##*/}"
+    if [ -n "$handoff" ] && [ "$(awk 'END { print NR }' "$CANOPY_TX/manifest.tsv")" -le 1 ]; then
+      # None of canopy's hooks were there to drop, so there is nothing to restore.
+      rm -rf "$CANOPY_TX"
+    else
+      canopy_tx_commit "$CANOPY_TX"
+      [ -n "$handoff" ] || canopy_agent_tier_line "$id"
+      printf 'restore this with: canopy restore --to %s\n' "${CANOPY_TX##*/}"
+    fi
   else
     "$CANOPY_TX/restore.sh" >/dev/null 2>&1 || :
     touch "$CANOPY_TX/.failed"

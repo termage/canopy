@@ -17,6 +17,9 @@ set -eu
 # shellcheck source=../lib/manifest.sh
 # shellcheck disable=SC1091
 . "$CANOPY_STORE/lib/manifest.sh"
+# shellcheck source=../lib/grofe.sh
+# shellcheck disable=SC1091
+. "$CANOPY_STORE/lib/grofe.sh"
 canopy_paths
 
 states='idle working blocked completed exited'
@@ -200,10 +203,12 @@ canopy_agent_install() {
   id="$1"
   shift
 
-  # Under grofe, grofe edits the agent's own configuration itself, with its
-  # own backup and its own --remove, so none of canopy's transaction
-  # machinery applies. The flags are grofe's, passed straight through.
-  if grofe_bin="$(canopy_agent_grofe_bin)"; then
+  # With grofe installed, grofe edits the agent's own configuration itself,
+  # with its own backup and its own --remove, so none of canopy's
+  # transaction machinery applies. The flags are grofe's, passed straight
+  # through. Not only inside a grofe pane: run from a plain shell, canopy's
+  # hooks would land in settings.json beside grofe's.
+  if grofe_bin="$(canopy_grofe_installed)"; then
     kind="$(canopy_agent_grofe_kind "$id")" ||
       canopy_die "canopy-agent: grofe has no setup for $id; it sets up claude"
     for arg in "$@"; do

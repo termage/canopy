@@ -19,6 +19,14 @@ claude_report="$CANOPY_ADAPTER_DIR/report.sh"
 [ -d "$claude_config_dir" ] ||
   canopy_die "canopy-agent: $claude_config_dir does not exist, so Claude Code is not set up for this user; nothing to install into"
 
+# grofe's own hooks (`grofe agent setup claude`) already report every state
+# canopy would, and a second set would report each event twice. Recognised by
+# the command grofe writes, whichever path it was installed from.
+if [ -f "$claude_settings" ] && grep -Eq 'agent report .*--hook claude' "$claude_settings"; then
+  printf 'grofe'"'"'s hooks are already in %s, so canopy adds none (grofe agent setup claude --remove drops them)\n' "$claude_settings"
+  exit 0
+fi
+
 # The placeholder is substituted with sed, so a store path holding a
 # character sed reads as syntax is refused rather than silently mangled.
 case "$claude_report" in

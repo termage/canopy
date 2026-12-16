@@ -1,5 +1,21 @@
 # shellcheck shell=sh
 
+# canopy_grofe_installed
+# Prints grofe's path when a grofe is installed ($CANOPY_GROFE, else grofe on
+# PATH) and returns 1 otherwise. Where grofe has a feature built in, canopy
+# hands the work to it whenever this answers, not only inside a grofe pane.
+canopy_grofe_installed() {
+  command -v "${CANOPY_GROFE:-grofe}"
+}
+
+# canopy_on_grofe
+# True when this runs in a grofe pane ($GROFE) or the running server is grofe
+# (needs lib/tmux.sh). The test for "grofe does this itself": persistence and
+# adopt, which only mean something on the server in use.
+canopy_on_grofe() {
+  [ -n "${GROFE:-}" ] || canopy_tmux_grofe_version >/dev/null
+}
+
 # canopy_grofe_validate <dir> [<file>...]
 # Loads every fragment in <dir>, in the order grofe reads conf.d, then each
 # <file> after them (a user.toml, say), with `grofe show-config --file`, and

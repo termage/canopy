@@ -19,6 +19,14 @@ For writing an adapter, the authority is
 canopy agent install claude-code
 ```
 
+**On grofe this hands off.** With grofe installed (`grofe` on `PATH`, or
+`CANOPY_GROFE`), `canopy agent install claude-code` runs `grofe agent setup
+claude` with your flags (`--yes`, `--dry-run`, `--remove`) and writes nothing
+itself; inside a grofe pane `canopy agent report` forwards to `grofe agent
+report` the same way. If grofe's hooks are already in `settings.json`, canopy's
+installer adds none, so no event is reported twice. The rest of this page
+describes the tmux path.
+
 This writes canopy's hooks into Claude Code's own `settings.json`, under
 `$CLAUDE_CONFIG_DIR` or `~/.claude`. It:
 

@@ -36,6 +36,11 @@ setup() {
   CLAUDE_CONFIG_DIR="$HOME/.claude"
   export CLAUDE_CONFIG_DIR
 
+  # No grofe, even when the machine running the suite has one on PATH: the
+  # tmux tests are about canopy's own installer. fake_grofe puts one back.
+  CANOPY_GROFE=/nonexistent/grofe
+  export CANOPY_GROFE
+
   sock=""
   pane=""
 }
@@ -348,7 +353,8 @@ EOF
   PATH="$grofe_bin:$PATH"
   GROFE=1
   GROFE_LOG="$grofe_log"
-  export PATH GROFE GROFE_LOG
+  CANOPY_GROFE="$grofe_bin/grofe"
+  export PATH GROFE GROFE_LOG CANOPY_GROFE
   unset TMUX_PANE
 }
 
@@ -426,6 +432,30 @@ EOF
   grep -qx 'agent setup claude --dry-run' "$grofe_log"
   run canopy-agent install claude-code --remove
   grep -qx 'agent setup claude --remove' "$grofe_log"
+}
+
+@test "canopy-agent install outside a grofe pane still hands off when grofe is installed" {
+  fake_grofe
+  unset GROFE
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+}
+
+@test "canopy's installer adds nothing when grofe's hooks are already in settings.json" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  cat >"$CLAUDE_CONFIG_DIR/settings.json" <<'JSON'
+{
+  "hooks": {
+    "Stop": [{"hooks": [{"type": "command", "command": "/opt/grofe/bin/grofe agent report done --hook claude"}]}]
+  }
+}
+JSON
+  before="$(canopy_sha256 "$CLAUDE_CONFIG_DIR/settings.json")"
+  run canopy-agent install claude-code
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"grofe"* ]]
+  [ "$(canopy_sha256 "$CLAUDE_CONFIG_DIR/settings.json")" = "$before" ]
 }
 
 @test "canopy-agent install under grofe does not touch the claude settings" {

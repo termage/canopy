@@ -267,7 +267,7 @@ plugin_log() { cat "$CANOPY_STATE/plugins.log" 2>/dev/null || true; }
 # variable of the developer's leaks into a test, and that net caught this
 # one too, leaving every plugin expected to load and the exclusion silent.
 DORMANT_ON_GROFE="tmux-resurrect tmux-continuum"
-NATIVE_ON_GROFE="opensessions tmux-claude-session-manager tmux-which-key"
+NATIVE_ON_GROFE="opensessions tmux-claude-session-manager tmux-which-key tmux-sessionx tmux-fzf-url"
 
 assert_grofe_load() {
   local line
@@ -528,16 +528,16 @@ EOF
 }
 
 # mark_loader, then a reload, then wait_loader_ran: the loader has run again
-# once prefix u is bound to tmux-fzf-url again. That is the last plugin the
+# once prefix F is bound to tmux-fzf again. That is the last plugin the
 # loader loads, so tmux-sensible has had its say by then.
 mark_loader() {
-  srv unbind-key -T prefix u
+  srv unbind-key -T prefix F
 }
 
 wait_loader_ran() {
   local i
   for i in $(seq 1 120); do
-    srv list-keys -T prefix | grep -E 'prefix +u ' | grep -qF 'tmux-fzf-url/fzf-url.sh' && return 0
+    srv list-keys -T prefix | grep -E 'prefix +F ' | grep -qF 'tmux-fzf/main.sh' && return 0
     sleep 0.25
   done
   printf 'the loader did not run again\n' >&2
@@ -566,7 +566,7 @@ press_prefix_key() {
   need_grofe
   copy_store
   start grofe-tmux
-  wait_loaded tmux-fzf-url/fzf-url.sh
+  wait_loaded tmux-fzf/main.sh
   assert_grofe_load
   assert_no_load_miss
   # which-key is not loaded: Space is grofe's key menu even under the tmux name.
@@ -618,7 +618,7 @@ press_prefix_key() {
   need_grofe
   copy_store
   start grofe-tmux
-  wait_loaded tmux-fzf-url/fzf-url.sh
+  wait_loaded tmux-fzf/main.sh
   # What a server started on canopy main holds: sensible's runtime R, which
   # beats the config's row and survives reload.
   srv bind-key R run-shell "tmux source-file $CANOPY_STORE/tmux/tmux.conf"
@@ -650,7 +650,7 @@ press_prefix_key() {
   need_grofe
   copy_store
   start grofe
-  wait_loaded tmux-fzf-url/fzf-url.sh
+  wait_loaded tmux-fzf/main.sh
   assert_grofe_load
   # Space is grofe's key menu, and which-key is not loaded.
   "$bin/tmux" -L grofe-tp3n list-keys -T prefix | grep -E 'prefix +Space ' | grep -qF 'key-menu'
@@ -658,23 +658,46 @@ press_prefix_key() {
   assert_dormant_count "$output" 2
 }
 
-@test "grofe: with tmux-fzf-url moved aside only it is dormant, and doctor calls it missing" {
+@test "grofe: with tmux-yank moved aside only it is dormant, and doctor calls it missing" {
   need_grofe
   copy_store
-  mv "$store/plugins/tmux-fzf-url" "$BATS_TEST_TMPDIR/tmux-fzf-url.aside"
+  mv "$store/plugins/tmux-yank" "$BATS_TEST_TMPDIR/tmux-yank.aside"
   start grofe-tmux
-  # tmux-fzf-url is aside, so wait on the last plugin before it.
-  wait_loaded tmux-sessionx/scripts/sessionx.sh
+  # tmux-fzf is the last plugin on grofe.
+  wait_loaded tmux-fzf/main.sh
   # shellcheck disable=SC2086
-  assert_loaded_except $DORMANT_ON_GROFE $NATIVE_ON_GROFE tmux-fzf-url
+  assert_loaded_except $DORMANT_ON_GROFE $NATIVE_ON_GROFE tmux-yank
   run plugin_log
   printf '%s\n' "$output"
   assert_dormant_count "$output" 3
-  printf '%s\n' "$output" | grep -q " tmux-fzf-url: dormant, no executable \*.tmux in $store/plugins/tmux-fzf-url$"
+  printf '%s\n' "$output" | grep -q " tmux-yank: dormant, no executable \*.tmux in $store/plugins/tmux-yank$"
   run canopy-doctor
-  printf '%s\n' "$output" | grep -q '  tmux-fzf-url: pinned [0-9a-f]*, tree MISSING'
+  printf '%s\n' "$output" | grep -q '  tmux-yank: pinned [0-9a-f]*, tree MISSING'
   [[ "$output" != *"MODIFIED"* ]]
-  mv "$BATS_TEST_TMPDIR/tmux-fzf-url.aside" "$store/plugins/tmux-fzf-url"
+  mv "$BATS_TEST_TMPDIR/tmux-yank.aside" "$store/plugins/tmux-yank"
+}
+
+@test "grofe reading the tmux.conf stub leaves the pickers and which-key to grofe" {
+  need_grofe
+  copy_store
+  start grofe-tmux
+  wait_loaded tmux-fzf/main.sh
+  srv source-file "$CANOPY_STORE/tmux/tmux.conf"
+  local i
+  for i in $(seq 1 120); do
+    plugin_log | grep -q 'tmux-claude-session-manager: dormant' && break
+    sleep 0.25
+  done
+  run plugin_log
+  # resurrect and continuum, then the five pickers and menus grofe has built in.
+  assert_dormant_count "$output" 7
+  for name in $DORMANT_ON_GROFE $NATIVE_ON_GROFE; do
+    printf '%s\n' "$output" | grep -q " $name: dormant, grofe "
+  done
+  keys="$(srv list-keys -T prefix)"
+  [[ "$(prefix_binding O)" != *sessionx* ]]
+  [[ "$(prefix_binding u)" != *fzf-url* ]]
+  [[ "$(prefix_binding Space)" == *key-menu* ]]
 }
 
 @test "tmux 3.7b: the same loader loads all ten" {

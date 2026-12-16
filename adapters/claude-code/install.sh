@@ -61,6 +61,9 @@ else
     canopy_die "canopy-agent: $claude_config_dir does not exist, so Claude Code is not set up for this user; nothing to install into"
 fi
 
+# canopy-agent runs the checks above before it hands off to grofe.
+[ -z "${CANOPY_AGENT_PREFLIGHT:-}" ] || exit 0
+
 canopy_agent_own "$claude_settings"
 
 # Never an empty file: a settings.json Claude Code cannot parse stops it from

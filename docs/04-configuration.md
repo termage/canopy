@@ -195,6 +195,9 @@ opens grofe's own key menu (`key-menu -T prefix`, with an Agents section and fuz
 search), fed by canopy's `keys.tsv`, and which-key does not load; the rest of this
 section is the tmux menu. Through the stub, a job started by `tmux/conf.d/30-plugins.conf`
 binds the key (grofe's tmux dialect has no `key-menu` command), a moment after the server starts.
+On the stub, detecting grofe at startup, and so this binding and the plugin skips,
+needs a grofe release with termage/grofe#125 fixed; with grofe 0.8.1 it takes effect
+only after `source-file` or a reload. The TOML path (`canopy grofe generate`) is unaffected.
 The plugin is vendored verbatim and its menu builder cannot run vendored (its build imports a git submodule
 vendoring leaves out), so it
 loads its prebuilt default menu. canopy lays its own over it in

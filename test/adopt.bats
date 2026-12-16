@@ -119,7 +119,7 @@ adopt_set_manifest_key() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"grofe"* ]]
   [[ "$output" == *"persists"* ]]
-  [[ "$output" == *"https://termage.github.io/grofe/resume.html"* ]]
+  [[ "$output" == *"https://termage.github.io/grofe/docs/resume.html"* ]]
   [[ "$output" != *"no tmux server"* ]]
 }
 

@@ -207,18 +207,46 @@ canopy_agent_install() {
   # with no grofe to run, which hooks_binary has already explained.
   handoff=""
   hooks_by=0
+  changes=yes
   grofe_bin="$(canopy_grofe_hooks_binary)" || hooks_by=$?
   [ "$hooks_by" -le 1 ] || exit 1
   if [ "$hooks_by" -eq 0 ]; then
     kind="$(canopy_agent_grofe_kind "$id")" ||
       canopy_die "canopy-agent: grofe has no setup for $id; it sets up claude"
-    changes=yes
     for arg in "$@"; do
       case "$arg" in
         --dry-run | --remove) changes=no ;;
         *) ;;
       esac
     done
+    [ "$changes" = no ] || handoff=drop
+  else
+    [ $# -eq 0 ] || canopy_die "canopy-agent: unknown argument: $1"
+  fi
+
+  # Everything canopy needs once grofe is done is checked before grofe runs,
+  # so a failure here leaves the agent's configuration as it was.
+  if [ "$changes" = yes ]; then
+    if ! dir="$(canopy_adapter_dir "$id")"; then
+      canopy_die "canopy-agent: no adapter named $id is installed"
+    fi
+    # Reading any key validates the whole manifest, so a broken adapter is
+    # caught before anything of the user's is touched.
+    canopy_adapter_get "$id" id >/dev/null
+
+    [ -f "$dir/install.sh" ] ||
+      canopy_die "canopy-agent: adapter $id ships no install.sh, so canopy does not know where $id keeps its own configuration"
+    # The installer's own checks (its tools, a settings file it can parse),
+    # run without changing anything.
+    (
+      CANOPY_ADAPTER_DIR="$dir" CANOPY_AGENT_HANDOFF="$handoff" CANOPY_AGENT_PREFLIGHT=1
+      export CANOPY_ADAPTER_DIR CANOPY_AGENT_HANDOFF CANOPY_AGENT_PREFLIGHT
+      # shellcheck disable=SC1091
+      . "$dir/install.sh"
+    ) || exit 1
+  fi
+
+  if [ "$hooks_by" -eq 0 ]; then
     grofe_by=0
     "$grofe_bin" agent setup "$kind" "$@" || grofe_by=$?
     if [ "$grofe_by" -ne 0 ]; then
@@ -226,20 +254,7 @@ canopy_agent_install() {
       exit "$grofe_by"
     fi
     [ "$changes" = yes ] || exit 0
-    handoff=drop
-  else
-    [ $# -eq 0 ] || canopy_die "canopy-agent: unknown argument: $1"
   fi
-
-  if ! dir="$(canopy_adapter_dir "$id")"; then
-    canopy_die "canopy-agent: no adapter named $id is installed"
-  fi
-  # Reading any key validates the whole manifest, so a broken adapter is
-  # caught before anything of the user's is touched.
-  canopy_adapter_get "$id" id >/dev/null
-
-  [ -f "$dir/install.sh" ] ||
-    canopy_die "canopy-agent: adapter $id ships no install.sh, so canopy does not know where $id keeps its own configuration"
 
   CANOPY_TX="$(canopy_tx_begin "agent-install-$id")"
   CANOPY_ADAPTER_DIR="$dir"

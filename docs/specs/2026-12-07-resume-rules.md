@@ -1,6 +1,6 @@
 # Resume rules
 
-> Superseded 2026-12-16: on grofe use grofe's `[resume]` rules (https://termage.github.io/grofe/resume.html); canopy will not build its own. The history below is kept as it was.
+> Superseded 2026-12-16: on grofe use grofe's `[resume]` rules (https://termage.github.io/grofe/docs/resume.html); canopy will not build its own. The history below is kept as it was.
 
 ## Rulings
 

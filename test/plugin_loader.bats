@@ -58,6 +58,16 @@ need_grofe() {
   [ -n "$grofe_bin" ] || skip "no grofe binary"
 }
 
+# A grofe newer than 0.8.1, where termage/grofe#125 is fixed: #{grofe_version}
+# is empty while the startup config loads, so the stub is misdetected there.
+need_grofe_125_fixed() {
+  need_grofe
+  local v
+  v="$("$grofe_bin" --version | awk '{ print $2 }')"
+  [ "$v" != 0.8.1 ] && [ "$(printf '%s\n0.8.1\n' "$v" | sort -V | tail -1)" = "$v" ] ||
+    skip "grofe $v still expands #{grofe_version} to nothing at startup (termage/grofe#125)"
+}
+
 # A copy of the store, so a plugin that writes into its own tree, or a test
 # that moves one aside, changes nothing in this checkout.
 copy_store() {
@@ -141,8 +151,10 @@ grofe_files() {
 #   grofe       grofe under its own name, reading its native config
 #   grofe-stub  grofe answering to the tmux name, -f /dev/null and then
 #               canopy's tmux.conf alone, as the ~/.tmux.conf stub loads it,
-#               with no grofe config tree. (Not -f tmux.conf: grofe expands
-#               #{grofe_version} to nothing while its startup config loads.)
+#               with no grofe config tree.
+#   grofe-startup  as grofe-stub, but canopy's tmux.conf is the startup -f
+#               file, as ~/.tmux.conf is. Needs termage/grofe#125 fixed:
+#               before it, #{grofe_version} is empty during the startup load.
 start() {
   backend="$1"
   case "$1" in
@@ -173,6 +185,13 @@ start() {
       write_user_conf
       srv -f /dev/null new-session -d -s main -x 120 -y 40 'sleep 600'
       srv source-file "$CANOPY_STORE/tmux/tmux.conf"
+      ;;
+    grofe-startup)
+      ln -sf "$grofe_bin" "$bin/tmux"
+      srv() { "$bin/tmux" -L grofe-tp3u "$@"; }
+      servers="$servers $bin/tmux:grofe-tp3u"
+      write_user_conf
+      srv -f "$CANOPY_STORE/tmux/tmux.conf" new-session -d -s main -x 120 -y 40 'sleep 600'
       ;;
     grofe)
       ln -sf "$grofe_bin" "$bin/tmux"
@@ -689,10 +708,8 @@ press_prefix_key() {
   mv "$BATS_TEST_TMPDIR/tmux-yank.aside" "$store/plugins/tmux-yank"
 }
 
-@test "grofe reading the tmux.conf stub leaves the pickers and which-key to grofe" {
-  need_grofe
-  copy_store
-  start grofe-stub
+# The seven plugins grofe has built in are skipped, and Space is grofe's menu.
+assert_stub_defers_to_grofe() {
   wait_loaded tmux-fzf/main.sh
   local i
   for i in $(seq 1 120); do
@@ -713,6 +730,20 @@ press_prefix_key() {
     sleep 0.25
   done
   srv list-keys -T prefix | grep -E 'prefix +Space ' | grep -qF 'key-menu'
+}
+
+@test "grofe sourcing the tmux.conf stub leaves the pickers and which-key to grofe" {
+  need_grofe
+  copy_store
+  start grofe-stub
+  assert_stub_defers_to_grofe
+}
+
+@test "grofe starting on the tmux.conf stub (-f) leaves the pickers and which-key to grofe" {
+  need_grofe_125_fixed
+  copy_store
+  start grofe-startup
+  assert_stub_defers_to_grofe
 }
 
 @test "tmux 3.7b: the same loader loads all ten" {

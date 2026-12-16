@@ -533,6 +533,26 @@ hide_jq() {
   [[ "$output" == *"needs jq"* ]]
 }
 
+@test "a hand-off checks settings.json and jq before grofe runs, so a refusal changes nothing" {
+  fake_grofe
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  printf '{not json' >"$CLAUDE_CONFIG_DIR/settings.json"
+  before="$(canopy_sha256 "$CLAUDE_CONFIG_DIR/settings.json")"
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"is not valid JSON"* ]]
+  [ ! -e "$grofe_log" ]
+  [ "$(canopy_sha256 "$CLAUDE_CONFIG_DIR/settings.json")" = "$before" ]
+  [ -z "$(ls "$CANOPY_STATE/backups" 2>/dev/null)" ]
+  # Without jq the same: grofe is never asked.
+  printf '{"model": "opus"}\n' >"$CLAUDE_CONFIG_DIR/settings.json"
+  hide_jq
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"needs jq"* ]]
+  [ ! -e "$grofe_log" ]
+}
+
 @test "a hand-off with no hooks of canopy's in settings.json records no transaction" {
   mkdir -p "$CLAUDE_CONFIG_DIR"
   printf '{"model": "opus"}\n' >"$CLAUDE_CONFIG_DIR/settings.json"

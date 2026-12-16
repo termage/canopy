@@ -36,9 +36,18 @@ fragments, and grofe run as `tmux` reading canopy's `~/.tmux.conf` stub (the
 loader skips these seven plugins by name when `@canopy_persistence` is
 `grofe`). On the stub, `prefix Space` is bound to grofe's key menu by a job
 `tmux/conf.d/30-plugins.conf` starts, since grofe's tmux dialect has no
-`key-menu` command; it lands a moment after the server starts. Everything from [The chain](#the-chain) down to
+`key-menu` command (termage/grofe#124); it lands a moment after the server
+starts.
+
+On the stub path, detecting grofe at startup, and so the plugin skips and the
+`prefix Space` binding, needs a grofe release with termage/grofe#125 fixed
+(`#{grofe_version}` is empty while the startup config loads). With grofe 0.8.1
+it takes effect only after `source-file` or a reload (`prefix r`). The TOML
+path (`canopy grofe generate`, the recommended path on grofe) is unaffected.
+
+Everything from [The chain](#the-chain) down to
 [`canopy adopt`](#canopy-adopt) describes the tmux backend; on grofe, see
-[grofe's resume docs](https://termage.github.io/grofe/resume.html) for
+[grofe's resume docs](https://termage.github.io/grofe/docs/resume.html) for
 snapshots and `[resume]` rules. Resume rules are grofe's `[resume]`; canopy
 will not build its own.
 

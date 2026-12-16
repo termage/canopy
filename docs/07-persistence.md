@@ -42,8 +42,10 @@ starts.
 On the stub path, detecting grofe at startup, and so the plugin skips and the
 `prefix Space` binding, needs a grofe release with termage/grofe#125 fixed
 (`#{grofe_version}` is empty while the startup config loads). With grofe 0.8.1
-it takes effect only after `source-file` or a reload (`prefix r`). The TOML
-path (`canopy grofe generate`, the recommended path on grofe) is unaffected.
+the plugins load at startup as on real tmux, and a later `source-file` or reload
+does not undo that: they stay loaded and keep `prefix O` and `prefix u`. On grofe
+0.8.1 use the TOML path (`canopy grofe generate`, the recommended path on grofe),
+which is unaffected.
 
 Everything from [The chain](#the-chain) down to
 [`canopy adopt`](#canopy-adopt) describes the tmux backend; on grofe, see

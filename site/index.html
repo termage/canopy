@@ -268,7 +268,7 @@
   <section class="hero wrap" aria-labelledby="title">
     <div class="hero-top">
       <h1 id="title">canopy, a tmux and grofe setup for people who run coding agents</h1>
-      <p class="lede">Runs on real tmux or on <a href="https://termage.github.io/grofe/">grofe</a>, with the same keys and status line on both. After a reboot, each pane comes back running the same conversation it had before. Reversible, in plain POSIX shell.</p>
+      <p class="lede">Runs on real tmux or on <a href="https://termage.github.io/grofe/">grofe</a>, and on grofe, where grofe's own features take over from canopy's. After a reboot, each pane comes back running the same conversation it had before. Reversible, in plain POSIX shell.</p>
     </div>
     <div class="hero-act">
       <div class="cmd">
@@ -282,7 +282,8 @@
       <pre class="code"><span class="c"># shows exactly what it would change, changes nothing</span>
 canopy install --dry-run
 canopy install
-<span class="c"># lets Claude Code tell canopy which conversation it is in</span>
+<span class="c"># tmux: lets Claude Code tell canopy which conversation it is in</span>
+<span class="c"># (on grofe this hands off to grofe's own agent setup)</span>
 canopy agent install claude-code
 <span class="c"># before a reboot: which conversations will come back</span>
 canopy reboot-check</pre>
@@ -305,14 +306,18 @@ canopy reboot-check</pre>
 
   <section class="field wrap" id="backends" aria-labelledby="backends-h">
     <h2 id="backends-h">Runs on tmux or grofe</h2>
-    <p class="intro"><a href="https://termage.github.io/grofe/">grofe</a> is the multiplexer, an agent-aware one from termage. canopy is the setup on top of it, or on top of real tmux. The same canopy, the same keys and the same status line work on both.</p>
+    <p class="intro"><a href="https://termage.github.io/grofe/">grofe</a> is the multiplexer, an agent-aware one from termage. canopy is the setup on top of it, or on top of real tmux. Where grofe has a feature built in, grofe's wins; on real tmux nothing changes. On grofe, grofe's built-ins take <code>prefix O</code>, <code>u</code> and <code>Space</code> (the agent grid, next agent and the key menu), and canopy's <code>keys.tsv</code> feeds grofe's key menu.</p>
     <div class="table-scroll">
       <table class="compare">
         <caption class="sr">canopy on tmux compared with canopy on grofe</caption>
         <thead><tr><th scope="col"><span class="sr">Topic</span></th><th scope="col">On tmux</th><th scope="col">On grofe</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Who saves and resumes</th><td>tmux-resurrect saves and tmux-continuum autosaves and restores. canopy adds its own save strategy and the agent adapters that bring each conversation back.</td><td>grofe, natively. It snapshots on change, restores at start and resumes each pane that has a resume command.</td></tr>
-          <tr><th scope="row">What canopy adds</th><td>The config, keys and status line, plus the resume machinery above.</td><td>The config, keys and status line, as grofe <code>conf.d</code> fragments. canopy loads neither resurrect nor continuum.</td></tr>
+          <tr><th scope="row">Persistence</th><td>tmux-resurrect saves and tmux-continuum autosaves and restores. canopy adds its own save strategy and the agent adapters that bring each conversation back.</td><td>grofe, natively. It snapshots on change, restores at start and resumes each pane that has a resume command, with <code>[resume]</code> rules. canopy loads neither resurrect nor continuum.</td></tr>
+          <tr><th scope="row">Agent detection and hooks</th><td>canopy installs its own hooks into Claude Code's <code>settings.json</code> and tells panes apart by their reports. opensessions and tmux-claude-session-manager are loaded.</td><td>grofe's <code>grofe agent setup claude</code> and <code>grofe agent report</code>, with its own agent list, sidebar and grid. <code>canopy agent install</code> hands off to it. Whichever installs removes the other's hooks, so Claude Code never reports twice.</td></tr>
+          <tr><th scope="row">Pickers</th><td>tmux-sessionx.</td><td>grofe's agent grid (<code>prefix O</code>) and next-agent key (<code>prefix u</code>). tmux-sessionx is not loaded.</td></tr>
+          <tr><th scope="row">Key menu</th><td>tmux-which-key.</td><td>grofe's own menu on <code>prefix Space</code>, with an Agents section and fuzzy search. canopy's <code>keys.tsv</code> still feeds it.</td></tr>
+          <tr><th scope="row">URL picking</th><td>tmux-fzf-url.</td><td>Built into grofe. tmux-fzf-url is not loaded.</td></tr>
+          <tr><th scope="row"><code>canopy adopt</code></th><td>Restarts an agent pane in place as its own resume command.</td><td>Says there is nothing to adopt, because grofe persists panes itself.</td></tr>
           <tr><th scope="row"><code>canopy reboot-check</code></th><td>Reads the last save and reports per pane what will resume.</td><td>Runs grofe's reboot-check.</td></tr>
           <tr><th scope="row"><code>canopy doctor</code></th><td>Checks your setup and tells you if anything is missing.</td><td>Reports <code>persistence: grofe-native</code>.</td></tr>
           <tr><th scope="row"><code>canopy grofe generate</code></th><td>Not needed.</td><td>Writes canopy's keys, status line and nav as grofe <code>conf.d</code> fragments.</td></tr>
@@ -339,7 +344,7 @@ canopy reboot-check</pre>
       </li>
       <li>
         <h3>Autosave</h3>
-        <p>A save every five minutes. Press <code>prefix M-s</code> to save right now.</p>
+        <p>On tmux, a save every five minutes, and <code>prefix M-s</code> saves right now. On grofe, grofe snapshots on change, so there is nothing to schedule.</p>
       </li>
       <li>
         <h3>Plain POSIX shell</h3>
@@ -367,7 +372,7 @@ canopy reboot-check</pre>
             <tr><th scope="row"><code>H J K L</code></th><td>Resize; keep pressing to repeat, no prefix needed</td></tr>
             <tr><th scope="row"><code>c</code></th><td>New window with one big pane on the left and two stacked on the right</td></tr>
             <tr><th scope="row"><code>t</code></th><td>Jump back to the previous session</td></tr>
-            <tr><th scope="row"><code>M-s</code> <code>M-r</code></th><td>Save now, restore the last save</td></tr>
+            <tr><th scope="row"><code>M-s</code> <code>M-r</code></th><td>Save now, restore the last save (on grofe both say grofe does it on its own)</td></tr>
           </tbody>
         </table>
         <p class="more"><code>canopy keys --print</code> lists them all, and <code>canopy config</code> shows every option canopy sets next to its default. Override anything in <code>~/.config/canopy/user.conf</code>.</p>

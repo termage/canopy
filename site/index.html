@@ -306,7 +306,7 @@ canopy reboot-check</pre>
 
   <section class="field wrap" id="backends" aria-labelledby="backends-h">
     <h2 id="backends-h">Runs on tmux or grofe</h2>
-    <p class="intro"><a href="https://termage.github.io/grofe/">grofe</a> is the multiplexer, an agent-aware one from termage. canopy is the setup on top of it, or on top of real tmux. Where grofe has a feature built in, grofe's wins; on real tmux nothing changes. On grofe, grofe's built-ins take <code>prefix O</code>, <code>u</code>, <code>Space</code> and <code>y</code> (the agent grid, next agent, the key menu and the notification tray), so tmux-yank's copy-line key moves from <code>prefix y</code> to <code>prefix M-y</code>. canopy's <code>keys.tsv</code> feeds grofe's key menu.</p>
+    <p class="intro"><a href="https://termage.github.io/grofe/">grofe</a> is the multiplexer, an agent-aware one from termage. canopy is the setup on top of it, or on top of real tmux. Where grofe has a feature built in, grofe's wins; on real tmux nothing changes. On grofe, grofe's built-ins take <code>prefix O</code>, <code>u</code>, <code>Space</code> and <code>y</code> (the agent grid, next agent, the key menu and the notification tray), so tmux-yank's copy-line key is <code>prefix M-y</code> on both backends. canopy's <code>keys.tsv</code> feeds grofe's key menu.</p>
     <div class="table-scroll">
       <table class="compare">
         <caption class="sr">canopy on tmux compared with canopy on grofe</caption>
@@ -385,7 +385,7 @@ canopy reboot-check</pre>
     <p class="intro">canopy is one of three terminal tools that work together. grofe is the multiplexer, canopy sets it up.</p>
     <ul class="family">
       <li><a href="https://termage.github.io/grofe/"><b>grofe</b><span>A free terminal multiplexer in Rust that speaks tmux.</span></a></li>
-      <li><a href="https://termage.github.io/athome/"><b>athome</b><span>Sets up the remote dev boxes canopy marks and themes.</span></a></li>
+      <li><a href="https://termage.github.io/athome/"><b>athome</b><span>Sets up the remote dev boxes canopy marks.</span></a></li>
       <li><a href="https://termage.github.io/"><b>termage</b><span>All the tools in one place.</span></a></li>
     </ul>
   </section>

@@ -34,7 +34,9 @@ nothing changes. The plugin layer picks the backend at load time.
 This holds on both ways in: grofe reading canopy's generated `grofe/conf.d`
 fragments, and grofe run as `tmux` reading canopy's `~/.tmux.conf` stub (the
 loader skips these seven plugins by name when `@canopy_persistence` is
-`grofe`). Everything from [The chain](#the-chain) down to
+`grofe`). On the stub, `prefix Space` is bound to grofe's key menu by a job
+`tmux/conf.d/30-plugins.conf` starts, since grofe's tmux dialect has no
+`key-menu` command; it lands a moment after the server starts. Everything from [The chain](#the-chain) down to
 [`canopy adopt`](#canopy-adopt) describes the tmux backend; on grofe, see
 [grofe's resume docs](https://termage.github.io/grofe/resume.html) for
 snapshots and `[resume]` rules. Resume rules are grofe's `[resume]`; canopy
@@ -67,8 +69,11 @@ resume will resume, 1 one will not, 2 persistence is misconfigured (for example
 `restore-on-start` off with no autostart unit).
 
 The vendored trees stay in `plugins/` on both, and `canopy doctor` still reports
-their digests: one store serves both backends, and switching back to real tmux
-needs nothing reinstalled.
+their digests: one store serves both backends. Switching back to real tmux
+needs no reinstall of the plugins, but Claude Code's hooks are the multiplexer's
+to set up, so re-run `canopy agent install claude-code` in real tmux (see
+[08 Agents](08-agents.md#installing-the-claude-code-adapter)) to put canopy's
+back in place of grofe's.
 
 ## Requirements, and what happens without them
 

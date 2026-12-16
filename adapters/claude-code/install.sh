@@ -12,9 +12,9 @@
 # settings.json holds the hooks of one installer, never two, or every event
 # is reported twice. Installing here drops grofe's entries (`grofe agent setup
 # claude` writes `agent report ... --hook claude`) before adding canopy's.
-# When canopy-agent hands the setup to grofe it sets CANOPY_AGENT_HANDOFF, and
-# this drops canopy's entries instead and adds none. settings.jq is the only
-# code that reads or writes the file.
+# When canopy-agent has handed the setup to grofe, and grofe has succeeded, it
+# sets CANOPY_AGENT_HANDOFF, and this drops canopy's entries instead and adds
+# none. settings.jq is the only code that reads or writes the file.
 
 claude_config_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 claude_settings="$claude_config_dir/settings.json"
@@ -37,16 +37,22 @@ claude_refuse() {
   canopy_die "canopy-agent: $claude_settings is not valid JSON, so canopy will not rewrite it"
 }
 
-canopy_have jq ||
-  canopy_die "canopy-agent: editing $claude_settings needs jq, which is not installed; install jq, or edit its \"hooks\" key by hand (canopy's hooks are $CANOPY_ADAPTER_DIR/hooks.json with {report} replaced by $claude_report; grofe's run \`agent report ... --hook claude\`)"
+claude_need_jq() {
+  canopy_have jq ||
+    canopy_die "canopy-agent: editing $claude_settings needs jq, which is not installed; install jq, or edit its \"hooks\" key by hand (canopy's hooks are $CANOPY_ADAPTER_DIR/hooks.json with {report} replaced by $claude_report; grofe's run \`agent report ... --hook claude\`)"
+}
 
 if [ -n "${CANOPY_AGENT_HANDOFF:-}" ]; then
   claude_op=handoff
-  # Nothing of canopy's in the file, nothing to drop, and no transaction.
+  # A missing or empty file holds nothing of canopy's, so there is nothing to
+  # drop, no jq to need, and no transaction.
+  [ -s "$claude_settings" ] || exit 0
+  claude_need_jq
   claude_owned="$(claude_settings_jq owned)" || claude_refuse
   [ "$claude_owned" != no ] || exit 0
 else
   claude_op=install
+  claude_need_jq
   # The directory is required to exist rather than created. If Claude Code
   # has never run for this user there is nothing to hook into, and canopy
   # inventing a configuration directory for an agent that is not installed

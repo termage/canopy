@@ -348,6 +348,7 @@ fake_grofe() {
   cat >"$grofe_bin/grofe" <<'EOF'
 #!/bin/sh
 { printf '%s\n' "$*"; cat; printf '\n--\n'; } >>"$GROFE_LOG"
+exit "${GROFE_EXIT:-0}"
 EOF
   chmod +x "$grofe_bin/grofe"
   PATH="$grofe_bin:$PATH"
@@ -459,7 +460,7 @@ write_settings_with_both() {
 
 hook_commands() { jq -r '[.hooks[][].hooks[].command] | .[]' "$settings"; }
 
-@test "a hand-off to grofe first drops canopy's hooks, in a transaction restore can undo" {
+@test "a hand-off runs grofe first, and when it succeeds drops canopy's hooks, in a transaction restore can undo" {
   write_settings_with_both
   both="$(canopy_sha256 "$settings")"
   fake_grofe
@@ -473,6 +474,63 @@ hook_commands() { jq -r '[.hooks[][].hooks[].command] | .[]' "$settings"; }
   run canopy-restore --to "${output##*--to }"
   [ "$status" -eq 0 ]
   [ "$(canopy_sha256 "$settings")" = "$both" ]
+}
+
+@test "when grofe declines or fails, canopy changes nothing and exits with grofe's status" {
+  write_settings_with_both
+  both="$(canopy_sha256 "$settings")"
+  transactions="$(ls "$CANOPY_STATE/backups")"
+  fake_grofe
+  GROFE_EXIT=1 run canopy-agent install claude-code --yes
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"grofe agent setup claude exited 1; canopy changed nothing"* ]]
+  [[ "$output" != *"restore this with"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$both" ]
+  [ "$(ls "$CANOPY_STATE/backups")" = "$transactions" ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+  GROFE_EXIT=3 run canopy-agent install claude-code
+  [ "$status" -eq 3 ]
+  [ "$(canopy_sha256 "$settings")" = "$both" ]
+  [ "$(ls "$CANOPY_STATE/backups")" = "$transactions" ]
+}
+
+# hide_jq
+# PATH without jq: each directory holding it is replaced by a directory of
+# links to everything else in it.
+hide_jq() {
+  local d f kept="" n=0 IFS=:
+  for d in $PATH; do
+    if [ -e "$d/jq" ]; then
+      n=$((n + 1))
+      mkdir -p "$BATS_TEST_TMPDIR/nojq/$n"
+      for f in "$d"/*; do
+        [ "${f##*/}" = jq ] || ln -sf "$f" "$BATS_TEST_TMPDIR/nojq/$n/" 2>/dev/null || true
+      done
+      d="$BATS_TEST_TMPDIR/nojq/$n"
+    fi
+    kept="${kept:+$kept:}$d"
+  done
+  PATH="$kept"
+  export PATH
+}
+
+@test "a hand-off needs jq only when settings.json has something to read" {
+  fake_grofe
+  hide_jq
+  ! command -v jq
+  # No file, and an empty one: nothing of canopy's to drop, so no jq.
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+  : >"$CLAUDE_CONFIG_DIR/settings.json"
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  # With content to read, jq is needed, and its absence is said.
+  printf '{"model": "opus"}\n' >"$CLAUDE_CONFIG_DIR/settings.json"
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"needs jq"* ]]
 }
 
 @test "a hand-off with no hooks of canopy's in settings.json records no transaction" {
@@ -495,6 +553,8 @@ hook_commands() { jq -r '[.hooks[][].hooks[].command] | .[]' "$settings"; }
   run canopy-agent install claude-code --remove
   [ "$status" -eq 0 ]
   [ "$(canopy_sha256 "$settings")" = "$both" ]
+  grep -qx 'agent setup claude --dry-run' "$grofe_log"
+  grep -qx 'agent setup claude --remove' "$grofe_log"
 }
 
 @test "in real tmux canopy installs its own hooks even with grofe installed, and drops grofe's" {
@@ -588,7 +648,6 @@ hook_commands() { jq -r '[.hooks[][].hooks[].command] | .[]' "$settings"; }
   [ "$status" -ne 0 ]
   [[ "$output" == *"is not valid JSON"* ]]
   [ "$(canopy_sha256 "$settings")" = "$before" ]
-  [ ! -e "$grofe_log" ]
 
   : >"$settings"
   run canopy-agent install claude-code --yes
@@ -642,7 +701,7 @@ hide_grofe() {
     export CANOPY_GROFE
     GROFE=1 run canopy-agent install claude-code --yes
     [ "$status" -ne 0 ]
-    [[ "$output" == *"grofe detected but its binary was not found"* ]]
+    [[ "$output" == *"CANOPY_GROFE=$CANOPY_GROFE is not an executable file"* ]]
     run canopy-agent install claude-code --yes
     [ "$status" -ne 0 ]
     [[ "$output" == *"CANOPY_GROFE=$CANOPY_GROFE is not an executable file"* ]]

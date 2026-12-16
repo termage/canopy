@@ -90,17 +90,20 @@ canopy_grofe_hooks_binary() {
   # shellcheck disable=SC2310  # questions, so a non-zero return is the answer and not a failure to abort on
   if canopy_on_grofe; then
     canopy_grofe_binary && return 0
-    printf 'canopy: grofe detected but its binary was not found; set CANOPY_GROFE\n' >&2
-    return 2
   elif [ -n "${TMUX:-}" ]; then
     return 1
   elif [ -n "${CANOPY_GROFE:-}" ]; then
     canopy_grofe_installed && return 0
-    printf 'canopy: CANOPY_GROFE=%s is not an executable file\n' "$CANOPY_GROFE" >&2
-    return 2
   else
     canopy_grofe_named tmux
+    return
   fi
+  if [ -n "${CANOPY_GROFE:-}" ]; then
+    printf 'canopy: CANOPY_GROFE=%s is not an executable file\n' "$CANOPY_GROFE" >&2
+  else
+    printf 'canopy: grofe detected but its binary was not found; set CANOPY_GROFE\n' >&2
+  fi
+  return 2
 }
 
 # canopy_grofe_validate <dir> [<file>...]

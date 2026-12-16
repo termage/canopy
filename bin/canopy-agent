@@ -199,11 +199,12 @@ canopy_agent_install() {
 
   # The multiplexer the caller is in decides who sets the hooks up (see
   # canopy_grofe_hooks_binary). grofe edits the agent's own configuration
-  # itself, with its own backup and its own --remove, so the flags are grofe's,
-  # passed straight through. Before it adds its own, canopy's are dropped in a
-  # transaction (unless the call changes nothing, or removes), so no event is
-  # reported twice. Status 2 is grofe's turn with no grofe to run: nothing is
-  # touched, since dropping canopy's hooks then would leave neither.
+  # itself, with its own backup and its own --remove, so it goes first and
+  # its flags and stdin are passed straight through. Only when it succeeds
+  # (and was asked to change something) are canopy's hooks dropped, in a
+  # transaction `canopy restore` can undo, so no event is reported twice. If
+  # grofe declines or fails, canopy changes nothing. Status 2 is grofe's turn
+  # with no grofe to run, which hooks_binary has already explained.
   handoff=""
   hooks_by=0
   grofe_bin="$(canopy_grofe_hooks_binary)" || hooks_by=$?
@@ -211,15 +212,21 @@ canopy_agent_install() {
   if [ "$hooks_by" -eq 0 ]; then
     kind="$(canopy_agent_grofe_kind "$id")" ||
       canopy_die "canopy-agent: grofe has no setup for $id; it sets up claude"
-    handoff=drop
+    changes=yes
     for arg in "$@"; do
       case "$arg" in
-        --yes) ;;
-        --dry-run | --remove) handoff=plain ;;
-        *) canopy_die "canopy-agent: unknown argument: $arg" ;;
+        --dry-run | --remove) changes=no ;;
+        *) ;;
       esac
     done
-    [ "$handoff" = drop ] || exec "$grofe_bin" agent setup "$kind" "$@"
+    grofe_by=0
+    "$grofe_bin" agent setup "$kind" "$@" || grofe_by=$?
+    if [ "$grofe_by" -ne 0 ]; then
+      printf 'canopy-agent: grofe agent setup %s exited %s; canopy changed nothing\n' "$kind" "$grofe_by" >&2
+      exit "$grofe_by"
+    fi
+    [ "$changes" = yes ] || exit 0
+    handoff=drop
   else
     [ $# -eq 0 ] || canopy_die "canopy-agent: unknown argument: $1"
   fi
@@ -254,7 +261,6 @@ canopy_agent_install() {
       [ -n "$handoff" ] || canopy_agent_tier_line "$id"
       printf 'restore this with: canopy restore --to %s\n' "${CANOPY_TX##*/}"
     fi
-    [ -z "$handoff" ] || exec "$grofe_bin" agent setup "$kind" "$@"
   else
     "$CANOPY_TX/restore.sh" >/dev/null 2>&1 || :
     touch "$CANOPY_TX/.failed"

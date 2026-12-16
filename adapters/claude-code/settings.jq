@@ -5,7 +5,7 @@
 #
 #   $op       owned    prints yes when a hook of canopy's is there, else no
 #             install  drops grofe's hooks and canopy's own, then adds canopy's
-#             handoff  drops canopy's hooks and adds none, for grofe to set up
+#             handoff  drops canopy's hooks and adds none, once grofe has set up
 #   $report   canopy's reporter path, the mark of canopy's hooks, and what
 #             {report} in hooks.json stands for
 #   $hooks    hooks.json, slurped

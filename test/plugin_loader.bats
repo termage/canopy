@@ -139,6 +139,10 @@ grofe_files() {
 #   tmux        real tmux 3.7b, -f /dev/null, then canopy's tmux.conf
 #   grofe-tmux  grofe answering to the tmux name, the grofe tree as -f
 #   grofe       grofe under its own name, reading its native config
+#   grofe-stub  grofe answering to the tmux name, -f /dev/null and then
+#               canopy's tmux.conf alone, as the ~/.tmux.conf stub loads it,
+#               with no grofe config tree. (Not -f tmux.conf: grofe expands
+#               #{grofe_version} to nothing while its startup config loads.)
 start() {
   backend="$1"
   case "$1" in
@@ -161,6 +165,14 @@ start() {
       files="$(grofe_files)"
       # shellcheck disable=SC2086
       srv $files new-session -d -s main -x 120 -y 40 'sleep 600'
+      ;;
+    grofe-stub)
+      ln -sf "$grofe_bin" "$bin/tmux"
+      srv() { "$bin/tmux" -L grofe-tp3s "$@"; }
+      servers="$servers $bin/tmux:grofe-tp3s"
+      write_user_conf
+      srv -f /dev/null new-session -d -s main -x 120 -y 40 'sleep 600'
+      srv source-file "$CANOPY_STORE/tmux/tmux.conf"
       ;;
     grofe)
       ln -sf "$grofe_bin" "$bin/tmux"
@@ -680,9 +692,8 @@ press_prefix_key() {
 @test "grofe reading the tmux.conf stub leaves the pickers and which-key to grofe" {
   need_grofe
   copy_store
-  start grofe-tmux
+  start grofe-stub
   wait_loaded tmux-fzf/main.sh
-  srv source-file "$CANOPY_STORE/tmux/tmux.conf"
   local i
   for i in $(seq 1 120); do
     plugin_log | grep -q 'tmux-claude-session-manager: dormant' && break
@@ -696,7 +707,12 @@ press_prefix_key() {
   done
   [[ "$(prefix_binding O)" != *sessionx* ]]
   [[ "$(prefix_binding u)" != *fzf-url* ]]
-  [[ "$(prefix_binding Space)" == *key-menu* ]]
+  # Bound by a job the config starts, so it may land a moment after the loader.
+  for i in $(seq 1 40); do
+    srv list-keys -T prefix | grep -E 'prefix +Space ' | grep -qF 'key-menu' && break
+    sleep 0.25
+  done
+  srv list-keys -T prefix | grep -E 'prefix +Space ' | grep -qF 'key-menu'
 }
 
 @test "tmux 3.7b: the same loader loads all ten" {

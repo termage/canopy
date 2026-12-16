@@ -25,14 +25,18 @@ removes the other's entries:
 
 | Where you run it | Who installs | What happens |
 |---|---|---|
-| in a grofe pane, or on a grofe server | grofe | canopy drops its own hooks from `settings.json` (inside a transaction, so `canopy restore` can undo it), then runs `grofe agent setup claude` with your flags (`--yes`, `--dry-run`, `--remove`); `--dry-run` and `--remove` leave canopy's hooks alone |
+| in a grofe pane, or on a grofe server | grofe | runs `grofe agent setup claude` first, with your flags (`--yes`, `--dry-run`, `--remove`) and your stdin; only when grofe exits 0 does canopy drop its own hooks from `settings.json` (inside a transaction, so `canopy restore` can undo it); `--dry-run` and `--remove` leave canopy's hooks alone, and if grofe declines or fails canopy changes nothing and exits with grofe's status |
 | in real tmux | canopy | it drops grofe's entries, then writes its own, as below, even with grofe installed |
 | in neither | grofe when `CANOPY_GROFE` is set or `tmux` on `PATH` is grofe; otherwise canopy | as the row that applies |
 
 When grofe is the installer but its binary cannot be run (`GROFE` set, or a
 grofe server, with no grofe found; or a `CANOPY_GROFE` that is not an
-executable file), the install fails and changes nothing: set `CANOPY_GROFE` to
-the grofe binary.
+executable file, which the message names), the install fails and changes
+nothing: set `CANOPY_GROFE` to the grofe binary.
+
+To go back to real tmux, run `canopy agent install claude-code` there: it
+drops grofe's entries and puts canopy's own back. `canopy restore` undoes the
+last change instead.
 
 Inside a grofe pane `canopy agent report` forwards to `grofe agent report` the
 same way. Both installers' hooks are recognised by structure (a `hooks` entry

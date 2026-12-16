@@ -694,7 +694,6 @@ press_prefix_key() {
   for name in $DORMANT_ON_GROFE $NATIVE_ON_GROFE; do
     printf '%s\n' "$output" | grep -q " $name: dormant, grofe "
   done
-  keys="$(srv list-keys -T prefix)"
   [[ "$(prefix_binding O)" != *sessionx* ]]
   [[ "$(prefix_binding u)" != *fzf-url* ]]
   [[ "$(prefix_binding Space)" == *key-menu* ]]

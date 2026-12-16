@@ -123,6 +123,13 @@ adopt_set_manifest_key() {
   [[ "$output" != *"no tmux server"* ]]
 }
 
+@test "adopt on a grofe server, with no GROFE in the environment, also says there is nothing to adopt" {
+  fake_grofe_server
+  run canopy-adopt --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"persists"* ]]
+}
+
 # --- the pane is adopted ---------------------------------------------------
 
 @test "--yes restarts a clean pane as its own resume command" {

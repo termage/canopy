@@ -183,7 +183,8 @@ canopy_grofe_generate() {
   # grofe's own verdict on what was rendered, where there is a grofe to ask.
   # A fragment it refuses is not written; without one, say so rather than
   # pass it off as checked.
-  if command -v "${CANOPY_GROFE:-grofe}" >/dev/null 2>&1; then
+  # shellcheck disable=SC2310  # a question, so a non-zero return is the answer and not a failure to abort on
+  if canopy_grofe_installed >/dev/null; then
     # shellcheck disable=SC2310  # its status is the verdict
     canopy_grofe_validate "$canopy_grofe_stage" ||
       canopy_die "canopy-grofe: grofe refuses the rendered fragments, nothing was written"

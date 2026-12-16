@@ -151,3 +151,22 @@ restricted_path() {
   fi
   printf '%s' "$CANOPY_STORE/bin${tmux_dir:+:$tmux_dir}:/opt/nanobrew/prefix/opt/coreutils/libexec/gnubin:/opt/nanobrew/prefix/opt/gnu-sed/libexec/gnubin:/opt/nanobrew/prefix/opt/gawk/libexec/gnubin:/opt/nanobrew/prefix/bin:/usr/bin:/bin"
 }
+
+# fake_grofe_server
+# A `tmux` first on PATH that answers the one question canopy asks to tell a
+# grofe server from a real one, #{grofe_version}, and refuses everything else.
+# It opens no socket, so nothing here can reach a server of the user's.
+fake_grofe_server() {
+  local dir="$BATS_TEST_TMPDIR/grofe-server"
+  mkdir -p "$dir"
+  cat >"$dir/tmux" <<'EOF'
+#!/bin/sh
+case "$*" in
+  *'#{grofe_version}'*) printf '9.9.9\n' ;;
+  *) exit 1 ;;
+esac
+EOF
+  chmod +x "$dir/tmux"
+  PATH="$dir:$PATH"
+  export PATH
+}

@@ -19,13 +19,20 @@ For writing an adapter, the authority is
 canopy agent install claude-code
 ```
 
-**On grofe this hands off.** With grofe installed (`grofe` on `PATH`, or
-`CANOPY_GROFE`), `canopy agent install claude-code` runs `grofe agent setup
-claude` with your flags (`--yes`, `--dry-run`, `--remove`) and writes nothing
-itself; inside a grofe pane `canopy agent report` forwards to `grofe agent
-report` the same way. If grofe's hooks are already in `settings.json`, canopy's
-installer adds none, so no event is reported twice. The rest of this page
-describes the tmux path.
+**Who sets the hooks up depends on the multiplexer you are in.** Claude's
+`settings.json` holds one installer's hooks, never both, so each installer
+removes the other's entries:
+
+| Where you run it | Who installs | What happens |
+|---|---|---|
+| in a grofe pane, or on a grofe server | grofe | canopy drops its own hooks from `settings.json` (inside a transaction, so `canopy restore` can undo it), then runs `grofe agent setup claude` with your flags (`--yes`, `--dry-run`, `--remove`); `--dry-run` and `--remove` leave canopy's hooks alone |
+| in real tmux | canopy | it drops grofe's entries, then writes its own, as below, even with grofe installed |
+| in neither | grofe when `CANOPY_GROFE` names a grofe binary or `tmux` on `PATH` is grofe; otherwise canopy | as the row that applies |
+
+Inside a grofe pane `canopy agent report` forwards to `grofe agent report` the
+same way. grofe's hooks are recognised by structure (a `hooks` entry running
+`agent report ... --hook claude`), not by the words appearing anywhere in the
+file. The rest of this page describes canopy's own installer.
 
 This writes canopy's hooks into Claude Code's own `settings.json`, under
 `$CLAUDE_CONFIG_DIR` or `~/.claude`. It:

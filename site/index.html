@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>canopy: tmux for people who run coding agents</title>
-<meta name="description" content="canopy is a reversible tmux setup in plain POSIX shell. After a reboot, each pane comes back running the same coding-agent conversation it had before.">
+<title>canopy: a tmux and grofe setup for people who run coding agents</title>
+<meta name="description" content="canopy is a reversible setup in plain POSIX shell that runs on real tmux or on grofe. After a reboot, each pane comes back running the same coding-agent conversation it had before.">
 <meta name="color-scheme" content="light dark">
 <script>
   (function () {
@@ -168,6 +168,26 @@
   @media (max-width: 1000px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 620px) { .tiles { grid-template-columns: minmax(0, 1fr); } }
 
+  /* tmux / grofe comparison */
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table-scroll { margin-top: 48px; overflow-x: auto; }
+  .compare { width: 100%; border-collapse: separate; border-spacing: 8px; margin: -8px; width: calc(100% + 16px); }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 20px 22px; border-radius: var(--r); background: var(--step-1); }
+  .compare thead th { background: transparent; font-size: var(--step-lead); font-weight: 600; letter-spacing: -0.02em; padding-block: 8px; }
+  .compare tbody th { font-weight: 600; background: var(--step-2); width: 20%; }
+  .compare td + td { background: var(--step-2); }
+  @media (max-width: 760px) {
+    .compare, .compare tbody, .compare tr, .compare th, .compare td { display: block; width: auto; }
+    .compare { margin: 0; border-spacing: 0; }
+    .compare thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .compare tr { margin-bottom: 8px; }
+    .compare tbody th { width: auto; border-radius: var(--r) var(--r) 0 0; }
+    .compare td { border-radius: 0; background: var(--step-1); }
+    .compare td + td { background: var(--step-2); border-radius: 0 0 var(--r) var(--r); }
+    .compare td::before { content: "On tmux"; display: block; font-weight: 600; margin-bottom: 4px; }
+    .compare td + td::before { content: "On grofe"; }
+  }
+
   /* keys */
   .keys { width: 100%; border-collapse: collapse; }
   .keys caption { text-align: left; font-weight: 600; font-size: var(--step-lead); letter-spacing: -0.02em; padding-bottom: 10px; }
@@ -232,6 +252,7 @@
   <a class="mark" href="./">canopy</a>
   <nav aria-label="Main">
     <a class="hide-s" href="#resume">Resume</a>
+    <a class="hide-s" href="#backends">tmux or grofe</a>
     <a class="hide-s" href="#features">Features</a>
     <a href="#install">Install</a>
     <a href="https://github.com/termage/canopy" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -246,8 +267,8 @@
 <main id="main">
   <section class="hero wrap" aria-labelledby="title">
     <div class="hero-top">
-      <h1 id="title">canopy, tmux for people who run coding agents</h1>
-      <p class="lede">After a reboot, each pane comes back running the same conversation it had before. A sensible, reversible tmux config in plain POSIX shell.</p>
+      <h1 id="title">canopy, a tmux and grofe setup for people who run coding agents</h1>
+      <p class="lede">Runs on real tmux or on <a href="https://termage.github.io/grofe/">grofe</a>, with the same keys and status line on both. After a reboot, each pane comes back running the same conversation it had before. Reversible, in plain POSIX shell.</p>
     </div>
     <div class="hero-act">
       <div class="cmd">
@@ -276,14 +297,33 @@ canopy reboot-check</pre>
       </div>
       <div>
         <p>You have Claude Code open in six panes across three sessions, each deep in its own conversation. Then the laptop reboots. Plain tmux-resurrect brings back the layout, but every pane comes back as an empty shell, or as a fresh <code>claude</code> with no memory of what it was doing.</p>
-        <p>With canopy, each pane comes back running the same conversation it had before. Restores happen when tmux next starts. canopy does not start tmux at login for you.</p>
-        <p>Run <code>canopy reboot-check</code> first. It reads the last save and tells you, pane by pane, which conversations will come back and which will not. It checks what was actually written to disk, not what canopy intended to write.</p>
+        <p>With canopy, each pane comes back running the same conversation it had before. On tmux, canopy does the resuming, on top of tmux-resurrect and tmux-continuum. On grofe, grofe does it natively, and canopy supplies the config and checks the result. Restores happen when the multiplexer next starts. canopy does not start it at login for you.</p>
+        <p>Run <code>canopy reboot-check</code> first. On tmux it reads the last save and tells you, pane by pane, which conversations will come back and which will not. It checks what was actually written to disk, not what canopy intended to write. On grofe it runs grofe's own reboot-check.</p>
       </div>
     </div>
   </section>
 
+  <section class="field wrap" id="backends" aria-labelledby="backends-h">
+    <h2 id="backends-h">Runs on tmux or grofe</h2>
+    <p class="intro"><a href="https://termage.github.io/grofe/">grofe</a> is the multiplexer, an agent-aware one from termage. canopy is the setup on top of it, or on top of real tmux. The same canopy, the same keys and the same status line work on both.</p>
+    <div class="table-scroll">
+      <table class="compare">
+        <caption class="sr">canopy on tmux compared with canopy on grofe</caption>
+        <thead><tr><th scope="col"><span class="sr">Topic</span></th><th scope="col">On tmux</th><th scope="col">On grofe</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Who saves and resumes</th><td>tmux-resurrect saves and tmux-continuum autosaves and restores. canopy adds its own save strategy and the agent adapters that bring each conversation back.</td><td>grofe, natively. It snapshots on change, restores at start and resumes each pane that has a resume command.</td></tr>
+          <tr><th scope="row">What canopy adds</th><td>The config, keys and status line, plus the resume machinery above.</td><td>The config, keys and status line, as grofe <code>conf.d</code> fragments. canopy loads neither resurrect nor continuum.</td></tr>
+          <tr><th scope="row"><code>canopy reboot-check</code></th><td>Reads the last save and reports per pane what will resume.</td><td>Runs grofe's reboot-check.</td></tr>
+          <tr><th scope="row"><code>canopy doctor</code></th><td>Checks your setup and tells you if anything is missing.</td><td>Reports <code>persistence: grofe-native</code>.</td></tr>
+          <tr><th scope="row"><code>canopy grofe generate</code></th><td>Not needed.</td><td>Writes canopy's keys, status line and nav as grofe <code>conf.d</code> fragments.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="more">Switching back to tmux needs nothing reinstalled. The details are in <a href="https://github.com/termage/canopy/blob/main/docs/07-persistence.md" target="_blank" rel="noopener noreferrer">Persistence: two backends</a>.</p>
+  </section>
+
   <section class="field wrap" id="features" aria-labelledby="features-h">
-    <h2 id="features-h">A tmux setup you can undo</h2>
+    <h2 id="features-h">A setup you can undo</h2>
     <ul class="tiles">
       <li>
         <h3>Your config is safe</h3>
@@ -337,7 +377,7 @@ canopy reboot-check</pre>
 
   <section class="field wrap" id="family" aria-labelledby="family-h">
     <h2 id="family-h">Part of termage</h2>
-    <p class="intro">canopy is one of three terminal tools that work together.</p>
+    <p class="intro">canopy is one of three terminal tools that work together. grofe is the multiplexer, canopy sets it up.</p>
     <ul class="family">
       <li><a href="https://termage.github.io/grofe/"><b>grofe</b><span>A free terminal multiplexer in Rust that speaks tmux.</span></a></li>
       <li><a href="https://termage.github.io/athome/"><b>athome</b><span>Sets up the remote dev boxes canopy marks and themes.</span></a></li>
@@ -361,8 +401,13 @@ canopy reboot-check</pre>
             <button class="copy" type="button" data-copy="canopy install --dry-run">Copy</button>
           </div>
           <p class="links-row">Happy with the plan? Run <code>canopy install</code>, with <code>--yes</code> if you already have a tmux config. Then start tmux; <code>canopy doctor</code> tells you if anything is missing.</p>
+          <p class="links-row">On grofe? Run <code>canopy grofe generate</code> to write canopy's keys, status line and nav as grofe <code>conf.d</code> fragments.</p>
+          <div class="cmd">
+            <code><span class="prompt">$ </span>canopy grofe generate</code>
+            <button class="copy" type="button" data-copy="canopy grofe generate">Copy</button>
+          </div>
           <h3 class="next">Requirements</h3>
-          <p>tmux 3.4 or newer. For the reboot part you also need <code>bash</code> and a normal <code>ps</code>, both standard on macOS and most Linux distros. BusyBox-only systems do not qualify.</p>
+          <p>tmux 3.4 or newer, or <a href="https://termage.github.io/grofe/">grofe</a>. For the reboot part you also need <code>bash</code> and a normal <code>ps</code>, both standard on macOS and most Linux distros. BusyBox-only systems do not qualify.</p>
         </div>
         <div>
           <h3>What works today</h3>
@@ -387,6 +432,7 @@ canopy reboot-check</pre>
   <div class="links">
     <div><h3>canopy</h3><ul>
       <li><a href="#resume">Resume</a></li>
+      <li><a href="#backends">tmux or grofe</a></li>
       <li><a href="#features">Features</a></li>
       <li><a href="#install">Install</a></li>
     </ul></div>
@@ -402,7 +448,7 @@ canopy reboot-check</pre>
     </ul></div>
   </div>
   <div class="last">
-    <p>canopy is open source under the Apache License 2.0.</p>
+    <p>canopy is open source under the Apache License 2.0. Part of <a href="https://termage.github.io/">termage</a>, with <a href="https://termage.github.io/grofe/">grofe</a> and <a href="https://termage.github.io/athome/">athome</a>.</p>
     <a class="btn btn--quiet" href="#main">Back to top</a>
   </div>
   <p class="blocks" aria-hidden="true"><span>c</span><span>a</span><span>n</span><span>o</span><span>p</span><span>y</span></p>

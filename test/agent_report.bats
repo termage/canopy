@@ -37,9 +37,9 @@ setup() {
   export CLAUDE_CONFIG_DIR
 
   # No grofe, even when the machine running the suite has one on PATH: the
-  # tmux tests are about canopy's own installer. fake_grofe puts one back.
-  CANOPY_GROFE=/nonexistent/grofe
-  export CANOPY_GROFE
+  # tmux tests are about canopy's own installer, and the suite's tmux shim
+  # stands first on PATH, so `tmux` is never grofe. fake_grofe puts one back.
+  unset CANOPY_GROFE
 
   sock=""
   pane=""
@@ -554,6 +554,102 @@ hook_commands() { jq -r '[.hooks[][].hooks[].command] | .[]' "$settings"; }
   [[ "$(hook_commands)" == *"report.sh"* ]]
 }
 
+@test "a hand-off reads canopy's hooks by structure, not canopy's path anywhere in the file" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  settings="$CLAUDE_CONFIG_DIR/settings.json"
+  printf '{"permissions": {"allow": ["Bash(%s)"]}}\n' "$CANOPY_STORE/adapters/claude-code/report.sh" >"$settings"
+  before="$(canopy_sha256 "$settings")"
+  fake_grofe
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"restore this with"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$before" ]
+}
+
+@test "a hand-off keeps the user's own hooks and leaves no empty event behind" {
+  write_settings_with_both
+  jq '.hooks.PreToolUse += [{"matcher": "Bash", "hooks": [{"type": "command", "command": "/my/own/hook.sh"}]}]' \
+    "$settings" >"$settings.new"
+  mv "$settings.new" "$settings"
+  fake_grofe
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [ "$(jq -c '.hooks | keys' "$settings")" = '["PreToolUse","Stop"]' ]
+  [ "$(hook_commands | sort)" = "$(printf '%s\n' "$grofe_hook_command" /my/own/hook.sh | sort)" ]
+}
+
+@test "a hand-off refuses a settings.json that is not JSON, and reads an empty one as {}" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  settings="$CLAUDE_CONFIG_DIR/settings.json"
+  printf '{"hooks": ' >"$settings"
+  before="$(canopy_sha256 "$settings")"
+  fake_grofe
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"is not valid JSON"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$before" ]
+  [ ! -e "$grofe_log" ]
+
+  : >"$settings"
+  run canopy-agent install claude-code --yes
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"restore this with"* ]]
+  [ ! -s "$settings" ]
+  [ "$(head -1 "$grofe_log")" = "agent setup claude --yes" ]
+}
+
+# hide_grofe
+# PATH without any directory holding a grofe, for a test that stands where
+# grofe is detected but cannot be found.
+hide_grofe() {
+  local d kept="" IFS=:
+  for d in $PATH; do
+    [ -e "$d/grofe" ] || kept="${kept:+$kept:}$d"
+  done
+  PATH="$kept"
+  export PATH
+}
+
+@test "grofe detected with no grofe binary to run fails and leaves settings.json alone" {
+  write_settings_with_both
+  before="$(canopy_sha256 "$settings")"
+  hide_grofe
+  GROFE=1
+  export GROFE
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"grofe detected but its binary was not found; set CANOPY_GROFE"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$before" ]
+
+  # On a grofe server whose own executable is not found under the name grofe,
+  # as when grofe is installed as a copy named tmux.
+  unset GROFE
+  fake_grofe_server
+  TMUX=/nonexistent/socket,0,0
+  export TMUX
+  run canopy-agent install claude-code --yes
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"grofe detected but its binary was not found; set CANOPY_GROFE"* ]]
+  [ "$(canopy_sha256 "$settings")" = "$before" ]
+}
+
+@test "a CANOPY_GROFE that is not an executable file fails before anything changes" {
+  write_settings_with_both
+  before="$(canopy_sha256 "$settings")"
+  : >"$BATS_TEST_TMPDIR/grofe-file"
+  mkdir -p "$BATS_TEST_TMPDIR/grofe-dir"
+  for CANOPY_GROFE in "$BATS_TEST_TMPDIR/grofe-file" "$BATS_TEST_TMPDIR/grofe-dir"; do
+    export CANOPY_GROFE
+    GROFE=1 run canopy-agent install claude-code --yes
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"grofe detected but its binary was not found"* ]]
+    run canopy-agent install claude-code --yes
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"CANOPY_GROFE=$CANOPY_GROFE is not an executable file"* ]]
+    [ "$(canopy_sha256 "$settings")" = "$before" ]
+  done
+}
+
 @test "canopy-agent install under grofe does not touch the claude settings" {
   fake_grofe
   mkdir -p "$CLAUDE_CONFIG_DIR"
@@ -631,6 +727,21 @@ EOF
   body="$(cat "$CLAUDE_CONFIG_DIR/settings.json")"
   [[ "$body" == *"/my/own/hook.sh"* ]]
   [[ "$body" == *"report.sh"* ]]
+}
+
+@test "agent install reads an empty settings.json as {} and refuses one that is not JSON" {
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  settings="$CLAUDE_CONFIG_DIR/settings.json"
+  : >"$settings"
+  run canopy-agent install claude-code
+  [ "$status" -eq 0 ]
+  [[ "$(hook_commands)" == *"report.sh"* ]]
+
+  printf 'not json\n' >"$settings"
+  run canopy-agent install claude-code
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"is not valid JSON"* ]]
+  [ "$(cat "$settings")" = "not json" ]
 }
 
 @test "agent install run twice leaves one copy of canopy's hooks, not two" {

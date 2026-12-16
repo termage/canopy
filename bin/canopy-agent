@@ -202,9 +202,13 @@ canopy_agent_install() {
   # itself, with its own backup and its own --remove, so the flags are grofe's,
   # passed straight through. Before it adds its own, canopy's are dropped in a
   # transaction (unless the call changes nothing, or removes), so no event is
-  # reported twice.
+  # reported twice. Status 2 is grofe's turn with no grofe to run: nothing is
+  # touched, since dropping canopy's hooks then would leave neither.
   handoff=""
-  if grofe_bin="$(canopy_grofe_hooks_binary)"; then
+  hooks_by=0
+  grofe_bin="$(canopy_grofe_hooks_binary)" || hooks_by=$?
+  [ "$hooks_by" -le 1 ] || exit 1
+  if [ "$hooks_by" -eq 0 ]; then
     kind="$(canopy_agent_grofe_kind "$id")" ||
       canopy_die "canopy-agent: grofe has no setup for $id; it sets up claude"
     handoff=drop

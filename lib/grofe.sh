@@ -5,11 +5,33 @@
 # the binary is `grofe` on PATH. Setting it makes it the only candidate: an
 # override that quietly fell back to something else would be no override.
 
+# canopy_grofe_exe <name-or-path>
+# The one lookup: prints <name-or-path>, found through PATH and resolved
+# through any symlink, when that is an executable regular file, and returns 1
+# otherwise. `command -v` alone is not enough: dash's accepts a file it could
+# not run, and a directory is not a binary either.
+canopy_grofe_exe() {
+  canopy_grofe_path="$(command -v "$1")" || return 1
+  canopy_grofe_real="$(readlink -f "$canopy_grofe_path" 2>/dev/null)" || canopy_grofe_real="$canopy_grofe_path"
+  [ -f "$canopy_grofe_real" ] && [ -x "$canopy_grofe_real" ] || return 1
+  printf '%s' "$canopy_grofe_real"
+}
+
+# canopy_grofe_named <name-or-path>
+# canopy_grofe_exe, taken only when the file it resolves to is named grofe:
+# that is how grofe answering to the tmux name (a symlink to it) is told from
+# real tmux.
+canopy_grofe_named() {
+  canopy_grofe_real="$(canopy_grofe_exe "$1")" || return 1
+  [ "${canopy_grofe_real##*/}" = grofe ] || return 1
+  printf '%s' "$canopy_grofe_real"
+}
+
 # canopy_grofe_installed
 # Prints grofe's path when a grofe can be found that way, and returns 1
 # otherwise. Cheap, so it is what a hook runs.
 canopy_grofe_installed() {
-  command -v "${CANOPY_GROFE:-grofe}"
+  canopy_grofe_exe "${CANOPY_GROFE:-grofe}"
 }
 
 # canopy_grofe_pane_binary
@@ -44,31 +66,13 @@ canopy_on_grofe() {
 # report the `tmux` symlink the server was started through. Then
 # canopy_grofe_installed.
 canopy_grofe_binary() {
-  if [ -z "${CANOPY_GROFE:-}" ]; then
-    # shellcheck disable=SC2310  # a question, so a non-zero return is the answer and not a failure to abort on
-    if canopy_grofe_candidate="$(canopy_tmux_server_binary)"; then
-      canopy_grofe_resolved="$(readlink -f "$canopy_grofe_candidate" 2>/dev/null || true)"
-      [ -n "$canopy_grofe_resolved" ] || canopy_grofe_resolved="$canopy_grofe_candidate"
-      case "${canopy_grofe_resolved##*/}" in
-        grofe)
-          printf '%s' "$canopy_grofe_resolved"
-          return 0
-          ;;
-        *) ;;
-      esac
-    fi
+  # shellcheck disable=SC2310  # questions, so a non-zero return is the answer and not a failure to abort on
+  if [ -z "${CANOPY_GROFE:-}" ] &&
+    canopy_grofe_candidate="$(canopy_tmux_server_binary)" &&
+    canopy_grofe_named "$canopy_grofe_candidate"; then
+    return 0
   fi
   canopy_grofe_installed
-}
-
-# canopy_grofe_tmux_binary
-# Prints the resolved path of the `tmux` on PATH when that is grofe answering
-# to the tmux name, and returns 1 for any other tmux or none.
-canopy_grofe_tmux_binary() {
-  canopy_grofe_candidate="$(command -v tmux)" || return 1
-  canopy_grofe_resolved="$(readlink -f "$canopy_grofe_candidate" 2>/dev/null || true)"
-  [ "${canopy_grofe_resolved##*/}" = grofe ] || return 1
-  printf '%s' "$canopy_grofe_resolved"
 }
 
 # canopy_grofe_hooks_binary
@@ -77,18 +81,25 @@ canopy_grofe_tmux_binary() {
 # the caller is in decides, so Claude's settings.json never holds both:
 #   in a grofe pane or on a grofe server   grofe
 #   in real tmux                           canopy, whatever else is installed
-#   in neither                             grofe when $CANOPY_GROFE names one
-#                                          or `tmux` on PATH is grofe; else canopy
+#   in neither                             grofe when $CANOPY_GROFE is set or
+#                                          `tmux` on PATH is grofe; else canopy
+# Returns 2, saying why on stderr, when grofe is the one but its binary cannot
+# be run: canopy's hooks there would be the wrong installer's, and dropping
+# canopy's for a grofe that cannot run would leave neither.
 canopy_grofe_hooks_binary() {
-  # shellcheck disable=SC2310  # a question, so a non-zero return is the answer and not a failure to abort on
+  # shellcheck disable=SC2310  # questions, so a non-zero return is the answer and not a failure to abort on
   if canopy_on_grofe; then
-    canopy_grofe_binary
+    canopy_grofe_binary && return 0
+    printf 'canopy: grofe detected but its binary was not found; set CANOPY_GROFE\n' >&2
+    return 2
   elif [ -n "${TMUX:-}" ]; then
     return 1
   elif [ -n "${CANOPY_GROFE:-}" ]; then
-    canopy_grofe_installed
+    canopy_grofe_installed && return 0
+    printf 'canopy: CANOPY_GROFE=%s is not an executable file\n' "$CANOPY_GROFE" >&2
+    return 2
   else
-    canopy_grofe_tmux_binary
+    canopy_grofe_named tmux
   fi
 }
 

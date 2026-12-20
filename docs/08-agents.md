@@ -19,6 +19,32 @@ For writing an adapter, the authority is
 canopy agent install claude-code
 ```
 
+**Who sets the hooks up depends on the multiplexer you are in.** Claude's
+`settings.json` holds one installer's hooks, never both, so each installer
+removes the other's entries:
+
+| Where you run it | Who installs | What happens |
+|---|---|---|
+| in a grofe pane, or on a grofe server | grofe | runs `grofe agent setup claude` first, with your flags (`--yes`, `--dry-run`, `--remove`) and your stdin; only when grofe exits 0 does canopy drop its own hooks from `settings.json` (inside a transaction, so `canopy restore` can undo it); `--dry-run` and `--remove` leave canopy's hooks alone, and if grofe declines or fails canopy changes nothing and exits with grofe's status |
+| in real tmux | canopy | it drops grofe's entries, then writes its own, as below, even with grofe installed |
+| in neither | grofe when `CANOPY_GROFE` is set or `tmux` on `PATH` is grofe; otherwise canopy | as the row that applies |
+
+When grofe is the installer but its binary cannot be run (`GROFE` set, or a
+grofe server, with no grofe found; or a `CANOPY_GROFE` that is not an
+executable file, which the message names), the install fails and changes
+nothing: set `CANOPY_GROFE` to the grofe binary.
+
+To go back to real tmux, run `canopy agent install claude-code` there: it
+drops grofe's entries and puts canopy's own back. `canopy restore` undoes the
+last change instead.
+
+Inside a grofe pane `canopy agent report` forwards to `grofe agent report` the
+same way. Both installers' hooks are recognised by structure (a `hooks` entry
+whose command runs canopy's `report.sh`, or `agent report ... --hook claude`
+for grofe's), not by the words appearing anywhere in the file. An event left
+with no hooks is removed. The rest of this page describes canopy's own
+installer.
+
 This writes canopy's hooks into Claude Code's own `settings.json`, under
 `$CLAUDE_CONFIG_DIR` or `~/.claude`. It:
 
@@ -26,9 +52,10 @@ This writes canopy's hooks into Claude Code's own `settings.json`, under
   for this user, canopy refuses rather than inventing a config directory for
   an agent that is not installed.
 - **merges into an existing settings file, never replaces it.** Your model,
-  theme, permissions and your own hooks survive. `jq` is required for the
-  merge, and only for it; editing arbitrary JSON with `sed` is how a config
-  file gets corrupted.
+  theme, permissions and your own hooks survive. `jq` is required; editing
+  arbitrary JSON with `sed` is how a config file gets corrupted. A missing or
+  0-byte `settings.json` reads as `{}`, since Claude Code creates it lazily;
+  anything else that is not valid JSON is refused, and nothing is written.
 - **runs inside a transaction.** The prior bytes of every file it touches are
   recorded first, so `canopy restore` puts your settings back exactly as they
   were. Installing an adapter is as reversible as installing canopy.

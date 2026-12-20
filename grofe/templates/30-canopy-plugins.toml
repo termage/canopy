@@ -23,11 +23,12 @@ requires = "grofe >= 0.2"
 # source-file, and layer by layer, so user.toml's own run after these. Every
 # option below is set before any of them runs.
 #
-# opensessions and tmux-claude-session-manager are not in the loader list
-# either: grofe has its own agent list and sidebar. The tmux layer still
-# loads them. tmux-which-key does not load either: prefix Space is grofe's own
-# key menu (`key-menu -T prefix`, its built-in binding), which has an Agents
-# section and fuzzy search. The tmux layer still loads which-key.
+# opensessions, tmux-claude-session-manager, tmux-sessionx, tmux-fzf-url and
+# tmux-which-key are not in the loader list either: grofe has them built in
+# (the agent list, sidebar and grid, URL picking, and the key menu on prefix
+# Space with an Agents section and fuzzy search), and loading them would take
+# prefix O, u and Space from grofe (owner ruling 2026-12-16). The tmux layer
+# still loads them on real tmux; the loader skips them on grofe by name.
 
 load-commands = [
   # Which persistence this server got, the same answer 30-plugins.conf
@@ -46,9 +47,9 @@ load-commands = [
   # Which saved commands resurrect may replay, generated from the installed
   # adapters, before resurrect loads.
   """if-shell '[ -x "$CANOPY_STORE/plugins/strategies/canopy_restore_processes.sh" ]' 'run-shell "$CANOPY_STORE/plugins/strategies/canopy_restore_processes.sh"'""",
-  # The plugin loader, over the seven names in tmux.conf's order, minus
-  # which-key. It loads into the server in $TMUX and no other.
-  '''run-shell 'f="$CANOPY_STORE/lib/plugins.sh"; [ -r "$f" ] || exit 0; . "$CANOPY_STORE/lib/env.sh"; . "$f"; canopy_load_plugins tmux-resurrect tmux-continuum tmux-sensible tmux-yank tmux-fzf tmux-sessionx tmux-fzf-url'''',
+  # The plugin loader, over the five names left once grofe's built-ins are out, in tmux.conf's
+  # order. It loads into the server in $TMUX and no other.
+  '''run-shell 'f="$CANOPY_STORE/lib/plugins.sh"; [ -r "$f" ] || exit 0; . "$CANOPY_STORE/lib/env.sh"; . "$f"; canopy_load_plugins tmux-resurrect tmux-continuum tmux-sensible tmux-yank tmux-fzf'''',
   # prefix Space is grofe's key menu, bound here under both identities: grofe
   # running as tmux has tmux's stock Space (next-layout) otherwise.
   'bind-key -T prefix Space key-menu -T prefix',

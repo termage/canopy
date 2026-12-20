@@ -1,5 +1,7 @@
 # Resume rules
 
+> Superseded 2026-12-16: on grofe use grofe's `[resume]` rules (https://termage.github.io/grofe/docs/resume.html); canopy will not build its own. The history below is kept as it was.
+
 ## Rulings
 
 - 2026-12-08, trimmed scope: the file takes only `trust <command> [dir=...]`, `deny <command>` and `defaults off`. `drop=`, `refuse=` and `unknown-flags` are out, with their tests (`rules_drop_flag`, `rules_refuse_flag`, `rules_duplicate_warns`, `rules_perf_1000_panes`, `rules_crlf`). Line number is the rule number.

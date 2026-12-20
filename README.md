@@ -1,6 +1,9 @@
 # canopy
 
-A tmux setup for people who run coding agents in their panes.
+A setup for people who run coding agents in their panes. It runs on tmux or on
+[grofe](https://termage.github.io/grofe/), the agent-aware multiplexer; on grofe,
+canopy hands over whatever grofe already does itself (persistence, agent hooks,
+pickers, the key menu).
 
 You have Claude Code open in six panes across three sessions, each deep in its own
 conversation. Then the laptop reboots. Plain tmux-resurrect brings back the layout,
@@ -89,8 +92,9 @@ and removing it safely, and getting agent conversations back after a reboot.
 
 Only **Claude Code** is supported so far. The adapter format is small and documented
 in [adapters/contract.md](docs/adapters/contract.md), and adapters for opencode, pi
-and codex are planned. Also planned: a status view of what each agent is doing, a
-command palette, themes, and git worktree navigation.
+and codex are planned. Also planned: themes and git worktree navigation. On
+[grofe](https://termage.github.io/grofe/) the agent status view and the command
+palette are built in.
 
 On a remote dev box set up by [athome](https://github.com/termage/athome),
 `canopy remote` marks the status line and the terminal title with the machine and scope

@@ -190,9 +190,15 @@ sourced last they win over anything in it. Rebinding one of canopy's keys is a
 
 ## The which-key menu
 
-`prefix Space` opens the grouped menu from tmux-which-key on tmux. On grofe it
+`prefix Space` opens the grouped menu from tmux-which-key on tmux. On grofe, through the grofe config and through the `tmux.conf` stub alike, it
 opens grofe's own key menu (`key-menu -T prefix`, with an Agents section and fuzzy
-search) and which-key does not load; the rest of this section is the tmux menu.
+search), fed by canopy's `keys.tsv`, and which-key does not load; the rest of this
+section is the tmux menu. Through the stub, a job started by `tmux/conf.d/30-plugins.conf`
+binds the key (grofe's tmux dialect has no `key-menu` command), a moment after the server starts.
+On the stub, detecting grofe at startup, and so this binding and the plugin skips,
+needs a grofe release with termage/grofe#125 fixed. With grofe 0.8.1 the plugins load at
+startup and a reload does not unload them, so on 0.8.1 use the TOML path
+(`canopy grofe generate`), which is unaffected.
 The plugin is vendored verbatim and its menu builder cannot run vendored (its build imports a git submodule
 vendoring leaves out), so it
 loads its prebuilt default menu. canopy lays its own over it in

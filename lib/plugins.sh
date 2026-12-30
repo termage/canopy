@@ -471,11 +471,11 @@ canopy_load_plugins() {
         canopy_plugin_note "$name" "dormant, grofe snapshots and restores panes itself"
         continue
         ;;
-      "1tmux-sessionx" | "1tmux-fzf-url" | "1tmux-which-key" | "1opensessions" | "1tmux-claude-session-manager")
-        # grofe has these built in (agent picker and grid, URL picking, key
-        # menu on prefix Space); loading them too steals prefix O, u and
-        # Space from grofe. Skipped here so the tmux.conf stub, which lists
-        # all ten, is as safe on grofe as the grofe fragment.
+      "1tmux-sessionx" | "1tmux-fzf-url" | "1opensessions" | "1tmux-claude-session-manager")
+        # grofe has these built in (agent picker and grid, URL picking);
+        # loading them too steals prefix O and u from grofe. Skipped here so
+        # the tmux.conf stub, which lists all ten, is as safe on grofe as the
+        # grofe fragment.
         canopy_plugin_note "$name" "dormant, grofe has this built in"
         continue
         ;;

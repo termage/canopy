@@ -28,16 +28,13 @@ nothing changes. The plugin layer picks the backend at load time.
 | Persistence | snapshots on change, restores at server start, resumes each pane with a resume command, `[resume]` rules | tmux-resurrect and tmux-continuum are not loaded, no `@resurrect-processes`; `canopy reboot-check` asks `grofe reboot-check`; `canopy adopt` says there is nothing to adopt |
 | Agent detection and hooks | `grofe agent setup claude` and `grofe agent report`, the agent list, sidebar and grid (`prefix O`) | `canopy agent install` and `report` hand off to grofe; opensessions and tmux-claude-session-manager are not loaded |
 | Pickers | the agent grid, the next-agent key (`prefix u`) | tmux-sessionx is not loaded |
-| Key menu | `prefix Space`, with an Agents section and fuzzy search | tmux-which-key is not loaded; `keys.tsv` still feeds grofe's menu |
+| Key menu | its flat key menu, in the command palette (`prefix C-Space`) | `prefix Space` is tmux-which-key's grouped menu, on grofe as on tmux |
 | URL picking | built in | tmux-fzf-url is not loaded |
 
 This holds on both ways in: grofe reading canopy's generated `grofe/conf.d`
 fragments, and grofe run as `tmux` reading canopy's `~/.tmux.conf` stub (the
-loader skips these seven plugins by name when `@canopy_persistence` is
-`grofe`). On the stub, `prefix Space` is bound to grofe's key menu by a job
-`tmux/conf.d/30-plugins.conf` starts, since grofe's tmux dialect has no
-`key-menu` command (termage/grofe#124); it lands a moment after the server
-starts.
+loader skips these six plugins by name when `@canopy_persistence` is
+`grofe`).
 
 On the stub path, detecting grofe at startup, and so the plugin skips and the
 `prefix Space` binding, needs a grofe release with termage/grofe#125 fixed
